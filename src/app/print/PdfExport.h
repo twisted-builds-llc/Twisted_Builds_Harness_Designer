@@ -11,6 +11,7 @@
 #include <QPageSize>
 
 #include <limits>
+#include <optional>
 
 class QPagedPaintDevice;
 
@@ -100,6 +101,23 @@ QString noticeText(const QString &text, const QString &company, int year);
 // The harness as printed with `options`' share-safe choices: part numbers (the harness's own
 // too, with hideHarnessPartNumber) and manufacturer names cleared where they are asked to be hidden.
 Harness shareSafeHarness(Harness harness, const PdfExportOptions &options);
+
+// The layout sheet's page as it lies over the drawing (#22), in scene coordinates: the sheet
+// is always filled by the whole drawing, so the page grows and moves with it.
+struct LayoutPage
+{
+    QRectF paper;      // the sheet of paper, with the exported PDF's margins
+    QRectF frame;      // the printed frame
+    QRectF titleBlock;
+    QRectF notesBox;   // null without notes
+    QRectF drawing;    // the part the drawing has: the harness touches it across or down
+
+    bool operator==(const LayoutPage &) const = default;
+};
+// For an export with `options` (their page size, too). nullopt when nothing is placed.
+// `factoryHarness`: the sheet with the factory harness, or the add-on alone.
+std::optional<LayoutPage> layoutPageInScene(const HarnessModel &model, const PdfExportOptions &options,
+                                            bool factoryHarness = true);
 
 // Lays rectangles of `sizes` out in rows, in order, at the one scale that makes them as large
 // as fits in `area` (#26), `gap` apart and each with `labelHeight` free above it. The block is

@@ -18,6 +18,8 @@
 #include <QListWidget>
 #include <QMenu>
 #include <QContextMenuEvent>
+#include <QPainter>
+#include <QPainterPath>
 #include <QPushButton>
 #include <QSplitter>
 #include <QTimer>
@@ -42,6 +44,81 @@ LayoutView::LayoutView(Document *document, SelectionModel *selection, QWidget *p
         cancelSegment();
         fitWhenShown();
     });
+    // The page needs the printed drawing laid out, so it follows once the edits pause.
+    m_pageTimer = new QTimer(this);
+    m_pageTimer->setSingleShot(true);
+    m_pageTimer->setInterval(100);
+    connect(m_pageTimer, &QTimer::timeout, this, &LayoutView::refreshPage);
+    auto later = [this] {
+        if (m_pageSource)
+            m_pageTimer->start();
+    };
+    HarnessModel *model = document->model();
+    connect(model, &HarnessModel::harnessReset, this, later);
+    connect(model, &HarnessModel::infoChanged, this, later);
+    connect(model, &HarnessModel::settingsChanged, this, later);
+    connect(model, &HarnessModel::libraryChanged, this, later);
+    connect(model, &HarnessModel::entityAdded, this, later);
+    connect(model, &HarnessModel::entityChanged, this, later);
+    connect(model, &HarnessModel::entityRemoved, this, later);
+}
+
+void LayoutView::setPageSource(std::function<std::optional<LayoutPage>()> page)
+{
+    m_pageSource = std::move(page);
+    refreshPage();
+}
+
+void LayoutView::refreshPage()
+{
+    m_pageTimer->stop();
+    std::optional<LayoutPage> page = m_pageSource ? m_pageSource() : std::nullopt;
+    if (page == m_page)
+        return;
+    m_page = std::move(page);
+    viewport()->update();
+}
+
+void LayoutView::drawBackground(QPainter *painter, const QRectF &rect)
+{
+    CanvasView::drawBackground(painter, rect);
+    if (!m_page)
+        return;
+    painter->save();
+    painter->setRenderHint(QPainter::Antialiasing, false);
+    // Lines as thick at any zoom.
+    auto pen = [&](Qt::PenStyle style, int alpha) {
+        QColor color = palette().color(QPalette::WindowText);
+        color.setAlpha(alpha);
+        QPen line(color, 1, style);
+        line.setCosmetic(true);
+        return line;
+    };
+    // Off the paper is shaded.
+    QPainterPath outside;
+    outside.addRect(rect);
+    QPainterPath paper;
+    paper.addRect(m_page->paper);
+    QColor shade = palette().color(QPalette::WindowText);
+    shade.setAlpha(18);
+    painter->fillPath(outside.subtracted(paper), shade);
+    painter->setBrush(Qt::NoBrush);
+    painter->setPen(pen(Qt::SolidLine, 170));
+    painter->drawRect(m_page->paper);
+    painter->setPen(pen(Qt::DashLine, 110));
+    painter->drawRect(m_page->frame);
+    painter->drawRect(m_page->titleBlock);
+    if (!m_page->notesBox.isNull())
+        painter->drawRect(m_page->notesBox);
+    // What the boxes are, where there is room.
+    painter->setPen(pen(Qt::SolidLine, 130));
+    QFont text = font();
+    text.setPixelSize(std::max(1, qRound(m_page->titleBlock.height() / 6)));
+    painter->setFont(text);
+    painter->drawText(m_page->titleBlock, Qt::AlignCenter, tr("Title block"));
+    if (!m_page->notesBox.isNull())
+        painter->drawText(m_page->notesBox, Qt::AlignCenter, tr("Notes"));
+    painter->restore();
 }
 
 void LayoutView::setTool(Tool tool)

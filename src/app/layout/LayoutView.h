@@ -2,18 +2,22 @@
 #pragma once
 
 #include "model/Queries.h"
+#include "print/PdfExport.h"
 #include "ui/CanvasView.h"
 
 #include <QSet>
 #include <QUndoCommand>
 
+#include <functional>
 #include <map>
 #include <memory>
+#include <optional>
 
 class QGraphicsLineItem;
 class QLabel;
 class QListWidget;
 class QListWidgetItem;
+class QTimer;
 
 namespace tbh::app {
 
@@ -96,10 +100,18 @@ public:
     // far end of its first segment; the bundle's total length stays the same.
     void editPositionAlongRun(const QString &nodeId);
 
+    // Page edges (#22): the printed page drawn behind the layout, from `page` (asked again
+    // shortly after the harness changes). An empty function hides it.
+    void setPageSource(std::function<std::optional<LayoutPage>()> page);
+    // Asks for the page again, e.g. after the page size changed.
+    void refreshPage();
+    const std::optional<LayoutPage> &page() const { return m_page; }
+
 signals:
     void statusMessage(const QString &message);
 
 protected:
+    void drawBackground(QPainter *painter, const QRectF &rect) override;
     void mousePressEvent(QMouseEvent *event) override;
     void mouseMoveEvent(QMouseEvent *event) override;
     void mouseReleaseEvent(QMouseEvent *event) override;
@@ -144,6 +156,9 @@ private:
     Document *m_document;
     SelectionModel *m_selection;
     LayoutScene *m_scene;
+    std::function<std::optional<LayoutPage>()> m_pageSource;
+    std::optional<LayoutPage> m_page;
+    QTimer *m_pageTimer;
     Tool m_tool = Tool::Select;
     QString m_segmentStart; // node id while drawing a segment
     QGraphicsLineItem *m_preview = nullptr;

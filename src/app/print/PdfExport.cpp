@@ -19,6 +19,7 @@
 #include <QDate>
 #include <QFontMetricsF>
 #include <QLocale>
+#include <QPageLayout>
 #include <QPainter>
 #include <QPagedPaintDevice>
 #include <QPdfWriter>
@@ -762,6 +763,8 @@ QRectF visibleItemsRect(const QGraphicsScene &scene)
     return rect;
 }
 
+constexpr qreal kDrawingMargin = 10; // scene units kept free around a drawing on its sheet
+
 void drawScene(QPainter &p, QGraphicsScene &scene, const QRectF &area, const QString &emptyText)
 {
     const QRectF items = visibleItemsRect(scene);
@@ -771,7 +774,8 @@ void drawScene(QPainter &p, QGraphicsScene &scene, const QRectF &area, const QSt
         p.drawText(area, Qt::AlignCenter, emptyText);
         return;
     }
-    scene.render(&p, area, items.adjusted(-10, -10, 10, 10), Qt::KeepAspectRatio);
+    scene.render(&p, area, items.adjusted(-kDrawingMargin, -kDrawingMargin, kDrawingMargin, kDrawingMargin),
+                 Qt::KeepAspectRatio);
 }
 
 // Every schematic sheet on one page, at one scale, each under its name and in a thin frame:
@@ -1119,7 +1123,116 @@ void drawNotes(QPainter &p, const QRectF &box, const NotesContent &content)
     p.restore();
 }
 
+// Where things go on a sheet, in 1/1200 inch from the frame's top-left corner.
+constexpr qreal kPageInset = pt(10);
+constexpr qreal kSheetHeadingHeight = pt(26);
+constexpr qreal kNoticeHeight = pt(14);
+
+struct PageGeometry
+{
+    QRectF frame;
+    QRectF content;  // the drawing or tables: below the heading, above the title block
+    QRectF notesBox; // on layout sheets, left of the title block; null without notes
+    qreal titleHeight = 0;
+    QString notice; // under the heading; empty = none
+    NotesContent notes;
+
+    // The layout drawing's part of `content`: less what a tall Notes box takes.
+    QRectF layoutArea() const
+    {
+        QRectF area = content;
+        if (!notesBox.isEmpty())
+            area.setBottom(std::min(area.bottom(), notesBox.top() - pt(8)));
+        return area;
+    }
+};
+
+PageGeometry pageGeometry(QPainter &painter, const QRectF &frame, const Harness &harness, const PdfExportOptions &options,
+                          bool withNotesBox)
+{
+    PageGeometry page;
+    page.frame = frame;
+    page.titleHeight = titleBlockHeight(painter, frame, harness.info, options, withNotesBox);
+    // The share-safe notice gets a strip under the heading (none by default).
+    if (options.notice)
+        page.notice = noticeText(options.noticeText,
+                                 harness.info.copyrightOwner.trimmed().isEmpty() ? options.companyName
+                                                                                 : harness.info.copyrightOwner,
+                                 QDate::currentDate().year());
+    const qreal noticeHeight = page.notice.isEmpty() ? 0 : kNoticeHeight;
+    page.content = QRectF(frame.left() + kPageInset, frame.top() + kPageInset + kSheetHeadingHeight + noticeHeight,
+                          frame.width() - 2 * kPageInset,
+                          frame.height() - 2 * kPageInset - kSheetHeadingHeight - noticeHeight - page.titleHeight - pt(8));
+    // Notes (the description in full) on the layout sheets: in the strip left of the title
+    // block, growing up into the drawing (by at most half of it) when the text is longer.
+    if (options.description)
+        page.notes.description = harness.info.description.trimmed();
+    if (options.flagNotes)
+        page.notes.flags = flagNotesInOrder(harness);
+    if (!page.notes.isEmpty()) {
+        // Flush with the frame's bottom-left corner, as the title block is with the right one,
+        // and reaching the title block (#12: a gap there left the box looking unclosed).
+        const qreal width = frame.width() - titleBlockWidth(frame);
+        const qreal height = std::min(notesHeight(painter, page.notes, width), page.titleHeight + page.content.height() / 2);
+        page.notesBox = QRectF(frame.left(), frame.bottom() - height, width, height);
+    }
+    return page;
+}
+
+void applyLayoutOptions(LayoutScene &layout, const PdfExportOptions &options)
+{
+    layout.setShowBundleDiameters(options.showBundleDiameters);
+    layout.setSingleLineWires(options.singleLineWires);
+    layout.setFlagNoteTextShown(false); // their text goes to the Notes box
+    layout.setFlagNotesShown(options.flagNotes);
+    layout.setLengthsShown(!options.hideLengths);
+    layout.refreshCaptions();
+}
+
+QPageLayout pageLayout(const QPageSize &size)
+{
+    return QPageLayout(size, QPageLayout::Landscape, QMarginsF(10, 10, 10, 10), QPageLayout::Millimeter);
+}
+
 } // namespace
+
+std::optional<LayoutPage> layoutPageInScene(const HarnessModel &source, const PdfExportOptions &options,
+                                            bool factoryHarness)
+{
+    HarnessModel model;
+    model.setUserLibrary(source.userLibrary());
+    model.reset(shareSafeHarness(source.harness(), options));
+    SelectionModel selection(&model);
+    PrintLayoutScene layout(&model, &selection);
+    applyLayoutOptions(layout, options);
+    layout.setShowFactoryHarness(factoryHarness);
+    QRectF items = visibleItemsRect(layout);
+    if (items.isEmpty())
+        return std::nullopt;
+    items.adjust(-kDrawingMargin, -kDrawingMargin, kDrawingMargin, kDrawingMargin);
+
+    QImage device(1, 1, QImage::Format_RGB32); // only measures text: fonts are sized in pixels
+    QPainter painter(&device);
+    const QPageLayout paper = pageLayout(options.pageSize);
+    const QRectF printed = paper.paintRectPixels(kResolution);
+    const PageGeometry page = pageGeometry(painter, QRectF(QPointF(0, 0), printed.size()), model.harness(), options, true);
+    const QRectF area = page.layoutArea();
+    // As drawScene() places it: as large as fits, from the area's top-left corner.
+    const qreal scale = std::min(area.width() / items.width(), area.height() / items.height());
+    auto toScene = [&](const QRectF &r) {
+        return QRectF(items.topLeft() + (r.topLeft() - area.topLeft()) / scale, r.size() / scale);
+    };
+    LayoutPage result;
+    result.paper = toScene(QRectF(paper.fullRectPixels(kResolution)).translated(-printed.topLeft()));
+    result.frame = toScene(page.frame);
+    const qreal titleWidth = titleBlockWidth(page.frame);
+    result.titleBlock = toScene(QRectF(page.frame.right() - titleWidth, page.frame.bottom() - page.titleHeight, titleWidth,
+                                       page.titleHeight));
+    if (!page.notesBox.isEmpty())
+        result.notesBox = toScene(page.notesBox);
+    result.drawing = toScene(area);
+    return result;
+}
 
 std::vector<QRectF> tileInRows(const std::vector<QSizeF> &sizes, const QSizeF &area, qreal gap, qreal labelHeight,
                                qreal maxScale)
@@ -1325,12 +1438,7 @@ int paintSheets(const HarnessModel &source, QPagedPaintDevice &device, PrintCont
     schematic.setEditControlsShown(false); // no collapse arrows or pin-count buttons on paper
     schematic.setAllPinsShown(true);       // every pin, also of connectors collapsed on screen
     schematic.setConnectionListsShown(options.connectionLists);
-    layout.setShowBundleDiameters(options.showBundleDiameters);
-    layout.setSingleLineWires(options.singleLineWires);
-    layout.setFlagNoteTextShown(false); // their text goes to the Notes box
-    layout.setFlagNotesShown(options.flagNotes);
-    layout.setLengthsShown(!options.hideLengths);
-    layout.refreshCaptions();
+    applyLayoutOptions(layout, options);
 
     QPainter painter;
     if (!painter.begin(&device)) {
@@ -1343,9 +1451,6 @@ int paintSheets(const HarnessModel &source, QPagedPaintDevice &device, PrintCont
     const qreal scale = device.logicalDpiY() / qreal(kResolution);
     painter.scale(scale, scale);
     const QRectF frame(QPointF(0, 0), QSizeF(device.width() / scale, device.height() / scale));
-    // Content sits inside the frame, below the sheet heading and above the title block.
-    const qreal inset = pt(10);
-    const qreal headingHeight = pt(26);
     // Export / Print Current Sheet: that sheet alone, as in the package (the sheet boxes are
     // not used).
     using Only = PdfExportOptions::Only;
@@ -1354,33 +1459,10 @@ int paintSheets(const HarnessModel &source, QPagedPaintDevice &device, PrintCont
     const bool printLayout = onlyOne ? options.only == Only::Layout : options.layout;
     // A layout sheet prints, so the description goes in its Notes box (see titleRow()).
     const bool withNotesBox = drawings && printLayout;
-    const qreal titleHeight = titleBlockHeight(painter, frame, harness.info, options, withNotesBox);
-    // The share-safe notice gets a strip under the heading (none by default).
-    const QString notice =
-        options.notice ? noticeText(options.noticeText,
-                                    harness.info.copyrightOwner.trimmed().isEmpty() ? options.companyName
-                                                                                    : harness.info.copyrightOwner,
-                                    QDate::currentDate().year())
-                       : QString();
-    const qreal noticeHeight = notice.isEmpty() ? 0 : pt(14);
-    const QRectF content(frame.left() + inset, frame.top() + inset + headingHeight + noticeHeight,
-                         frame.width() - 2 * inset,
-                         frame.height() - 2 * inset - headingHeight - noticeHeight - titleHeight - pt(8));
-    // Notes (the description in full) on the layout sheets: in the strip left of the title
-    // block, growing up into the drawing (by at most half of it) when the text is longer.
-    NotesContent notes;
-    if (options.description)
-        notes.description = harness.info.description.trimmed();
-    if (options.flagNotes)
-        notes.flags = flagNotesInOrder(harness);
-    QRectF notesBox;
-    if (!notes.isEmpty()) {
-        // Flush with the frame's bottom-left corner, as the title block is with the right one,
-        // and reaching the title block (#12: a gap there left the box looking unclosed).
-        const qreal width = frame.width() - titleBlockWidth(frame);
-        const qreal height = std::min(notesHeight(painter, notes, width), titleHeight + content.height() / 2);
-        notesBox = QRectF(frame.left(), frame.bottom() - height, width, height);
-    }
+    const PageGeometry page = pageGeometry(painter, frame, harness, options, withNotesBox);
+    const QString &notice = page.notice;
+    const QRectF &content = page.content;
+    const QRectF &notesBox = page.notesBox;
 
     std::vector<Sheet> sheets;
     const bool printSchematic = onlyOne ? options.only == Only::Schematic : options.schematic;
@@ -1529,7 +1611,7 @@ int paintSheets(const HarnessModel &source, QPagedPaintDevice &device, PrintCont
         };
         drawFrame();
 
-        const QRectF heading(content.left(), frame.top() + inset, content.width(), headingHeight);
+        const QRectF heading(content.left(), frame.top() + kPageInset, content.width(), kSheetHeadingHeight);
         painter.setFont(font(14, true));
         painter.setPen(kInk);
         painter.drawText(heading, Qt::AlignLeft | Qt::AlignTop, sheet.title);
@@ -1541,20 +1623,18 @@ int paintSheets(const HarnessModel &source, QPagedPaintDevice &device, PrintCont
         if (!notice.isEmpty()) {
             painter.setFont(font(9, true));
             painter.setPen(kInk);
-            painter.drawText(QRectF(content.left(), heading.bottom(), content.width(), noticeHeight),
+            painter.drawText(QRectF(content.left(), heading.bottom(), content.width(), kNoticeHeight),
                              Qt::AlignHCenter | Qt::AlignVCenter, notice);
         }
 
-        QRectF area = content;
         const bool withNotes = sheet.notes && !notesBox.isEmpty();
-        if (withNotes)
-            area.setBottom(std::min(area.bottom(), notesBox.top() - pt(8)));
+        const QRectF area = withNotes ? page.layoutArea() : content;
         painter.save();
         painter.setClipRect(area);
         sheet.paint(painter, area);
         painter.restore();
         if (withNotes)
-            drawNotes(painter, notesBox, notes);
+            drawNotes(painter, notesBox, page.notes);
         drawTitleBlock(painter, frame, harness.info, options, withNotesBox, i + 1, count);
         drawFrame();
     }
@@ -1571,8 +1651,7 @@ int exportPdf(const HarnessModel &model, const QString &path, PrintContent conte
     writer.setResolution(kResolution);
     writer.setTitle(model.harness().info.name);
     writer.setCreator(QCoreApplication::applicationName());
-    writer.setPageLayout(QPageLayout(options.pageSize, QPageLayout::Landscape, QMarginsF(10, 10, 10, 10),
-                                     QPageLayout::Millimeter));
+    writer.setPageLayout(pageLayout(options.pageSize));
     QString why;
     const int count = paintSheets(model, writer, content, options, &why);
     if (count == 0 && error)

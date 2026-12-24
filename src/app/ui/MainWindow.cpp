@@ -77,6 +77,7 @@ namespace tbh::app {
 using namespace Qt::StringLiterals;
 
 namespace {
+QPageSize::PageSizeId storedPageSize(const Harness &harness); // last chosen for an export
 
 constexpr auto kRecentFilesKey = "recentFiles";
 constexpr int kMaxRecentFiles = 10;
@@ -834,6 +835,7 @@ void MainWindow::createMenus()
                                                    m_document->partWarnings()->refresh();
                                                    m_bom->applyPreferences();
                                                    m_layout->view()->layoutScene()->refreshCaptions(); // slack limits
+                                                   m_layout->view()->refreshPage(); // title block
                                                    if (m_problems)
                                                        m_problems->refresh();
                                                }
@@ -984,6 +986,7 @@ void MainWindow::createMenus()
     connect(diameters, &QAction::toggled, this, [this](bool on) {
         QSettings().setValue(QStringLiteral("view/bundleDiameters"), on);
         m_layout->view()->layoutScene()->setShowBundleDiameters(on);
+        m_layout->view()->refreshPage();
     });
     QAction *circuits = m_viewMenu->addAction(tr("Show Splice &Circuits"));
     circuits->setCheckable(true);
@@ -1012,6 +1015,34 @@ void MainWindow::createMenus()
         const bool on = a == singleLine;
         QSettings().setValue(QStringLiteral("view/layoutWires"), on ? QStringLiteral("single") : QStringLiteral("every"));
         m_layout->view()->layoutScene()->setSingleLineWires(on);
+        m_layout->view()->refreshPage();
+    });
+    // #22: the printed page behind the layout.
+    QAction *pageEdges = m_viewMenu->addAction(tr("Show Pa&ge Edges"));
+    pageEdges->setCheckable(true);
+    pageEdges->setObjectName(QStringLiteral("pageEdgesAction"));
+    pageEdges->setToolTip(tr("Show the edges of the printed page around the layout, for the page size last chosen in "
+                             "Export Build Package. The drawing is always scaled to fill the page."));
+    pageEdges->setChecked(QSettings().value(QStringLiteral("view/pageEdges"), false).toBool());
+    auto showPageEdges = [this](bool on) {
+        if (!on) {
+            m_layout->view()->setPageSource({});
+            return;
+        }
+        m_layout->view()->setPageSource([this] {
+            PdfExportOptions options;
+            ExportOptionsDialog::applySaved(options);
+            ExportOptionsDialog::applyTitleBlockPreferences(options);
+            applyViewSettings(options);
+            options.pageSize = QPageSize(storedPageSize(m_document->model()->harness()));
+            return layoutPageInScene(*m_document->model(), options,
+                                     QSettings().value(QStringLiteral("view/factoryHarness"), true).toBool());
+        });
+    };
+    showPageEdges(pageEdges->isChecked());
+    connect(pageEdges, &QAction::toggled, this, [showPageEdges](bool on) {
+        QSettings().setValue(QStringLiteral("view/pageEdges"), on);
+        showPageEdges(on);
     });
     QAction *factory = m_viewMenu->addAction(tr("Show F&actory Harness"));
     factory->setCheckable(true);
@@ -1021,6 +1052,7 @@ void MainWindow::createMenus()
     connect(factory, &QAction::toggled, this, [this](bool on) {
         QSettings().setValue(QStringLiteral("view/factoryHarness"), on);
         m_layout->view()->layoutScene()->setShowFactoryHarness(on);
+        m_layout->view()->refreshPage();
     });
     m_viewMenu->addSeparator();
     m_splitAction = m_viewMenu->addAction(tr("S&plit Schematic and Layout"));
@@ -1465,6 +1497,7 @@ void MainWindow::printSheets(PrintContent content, PdfExportOptions::Only only)
         if (sections.exec() != QDialog::Accepted)
             return;
         sections.applyTo(options);
+        m_layout->view()->refreshPage(); // the choices just made
         options.only = only;
         options.onlySchematicSheet = m_schematic->schematicScene()->currentSheet();
     }
@@ -1497,7 +1530,7 @@ void MainWindow::exportPdf(PrintContent content, PdfExportOptions::Only only)
     if (choices.exec() != QDialog::Accepted)
         return;
     const QPageSize::PageSizeId size = choices.pageSize();
-    QSettings settings;
+    m_layout->view()->refreshPage(); // the choices just made
 
     const QFileInfo file(m_document->filePath());
     QString base = m_document->filePath().isEmpty() ? harness.info.name : file.completeBaseName();

@@ -21,6 +21,9 @@
 - **Ctrl+E** exports the build package ([#24](https://github.com/twisted-builds-llc/Twisted_Builds_Harness_Designer/issues/24)).
 
 ### Layout
+- **Page edges** ([#22](https://github.com/twisted-builds-llc/Twisted_Builds_Harness_Designer/issues/22)): *View > Show Page Edges* draws the printed page around the layout,
+  with its frame, title block and Notes box, so the harness can be shaped to fill it. It follows the
+  page size and options last chosen in Export Build Package. Off by default.
 - **Length text on curved segments** ([#25](https://github.com/twisted-builds-llc/Twisted_Builds_Harness_Designer/issues/25)) moves to the other side of the curve where the
   curve would run through it.
 

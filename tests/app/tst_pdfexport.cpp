@@ -7,6 +7,10 @@
 #include "bom/Bom.h"
 #include "bom/BomCsv.h"
 #include "Preferences.h"
+#include "Autosave.h"
+#include "Document.h"
+#include "commands/EntityCommands.h"
+#include "layout/LayoutView.h"
 #include "ui/ExportOptionsDialog.h"
 #include "ui/PartImage.h"
 #include "ui/CanvasView.h"
@@ -19,6 +23,8 @@
 #include "ui/PreferencesDialog.h"
 
 #include <QDate>
+#include <QDir>
+#include <QUndoStack>
 #include <QFile>
 #include <QFontMetricsF>
 #include <QPrinter>
@@ -194,6 +200,74 @@ private slots:
         }
         // Side by side in one row they were 1000 / (3 tiles.. = 2720 + 9 gaps) = 0.33 at most.
         QVERIFY(many[0].width() / 450 > 0.5);
+    }
+
+    // #22: the printed page as it lies over the layout drawing.
+    void pageEdges()
+    {
+        HarnessModel model;
+        PdfExportOptions options;
+        QVERIFY(!layoutPageInScene(model, options)); // nothing placed
+        Harness h = bomSample();
+        model.reset(h);
+        const auto page = layoutPageInScene(model, options);
+        QVERIFY(page);
+        // Letter in landscape: 11 x 8.5 in, the frame 10 mm in from each edge.
+        const qreal perInch = page->paper.width() / 11;
+        auto near = [&](qreal value, qreal inches) { return std::abs(value - inches * perInch) < 0.01 * perInch; };
+        QVERIFY(near(page->paper.height(), 8.5));
+        QVERIFY(near(page->frame.left() - page->paper.left(), 10 / 25.4));
+        QVERIFY(near(page->frame.top() - page->paper.top(), 10 / 25.4));
+        QVERIFY(near(page->frame.width(), 11 - 20 / 25.4));
+        // The drawing starts 10 pt in, below the 26 pt heading; the title block sits in the corner.
+        QVERIFY(near(page->drawing.left() - page->frame.left(), 10 / 72.0));
+        QVERIFY(near(page->drawing.top() - page->frame.top(), 36 / 72.0));
+        QVERIFY(near(page->titleBlock.right() - page->frame.left(), 11 - 20 / 25.4));
+        QVERIFY(std::abs(page->titleBlock.bottom() - page->frame.bottom()) < 1e-6);
+        QVERIFY(page->drawing.bottom() <= page->titleBlock.top());
+        QVERIFY(page->notesBox.isNull());
+        // Every node is on the drawing's part of the page, which starts at the same place
+        // whatever the page size.
+        for (const LayoutNode &n : h.layoutNodes)
+            QVERIFY(page->drawing.contains(n.position));
+        options.pageSize = QPageSize(QPageSize::Tabloid);
+        const auto tabloid = layoutPageInScene(model, options);
+        QVERIFY(std::abs(tabloid->paper.width() / tabloid->paper.height() - 17.0 / 11) < 0.01);
+        QCOMPARE(tabloid->drawing.topLeft(), page->drawing.topLeft());
+        // A long description takes room at the bottom for the Notes box.
+        h.info.description = u"Route along the frame rail and tie every 6 inches. "_s.repeated(60);
+        model.reset(h);
+        const auto noted = layoutPageInScene(model, options);
+        QVERIFY(!noted->notesBox.isNull());
+        QVERIFY(noted->drawing.bottom() <= noted->notesBox.top());
+        QVERIFY(noted->drawing.height() / noted->paper.height() < tabloid->drawing.height() / tabloid->paper.height());
+    }
+
+    void pageEdgesInTheView()
+    {
+        QSettings().remove(u"view/pageEdges"_s);
+        QDir(Autosave::recoveryDirectory()).removeRecursively();
+        Theme theme;
+        MainWindow window(&theme);
+        auto *action = window.findChild<QAction *>(u"pageEdgesAction"_s);
+        auto *view = window.findChild<LayoutView *>();
+        auto *doc = window.findChild<Document *>();
+        QVERIFY(action && view && doc);
+        QVERIFY(!action->isChecked() && !view->page());
+        doc->model()->reset(bomSample());
+        action->trigger();
+        QVERIFY(view->page());
+        const QRectF before = view->page()->paper;
+        // Moving a node far out makes the page grow, once the edits pause.
+        LayoutNode node = doc->model()->harness().layoutNodes.front();
+        node.position -= QPointF(2000, 0);
+        doc->undoStack()->push(new UpdateEntityCommand<LayoutNode>(doc->model(), node, u"Move"_s));
+        QTRY_VERIFY(view->page()->paper.width() > before.width());
+        doc->undoStack()->undo();
+        QTRY_COMPARE(view->page()->paper, before);
+        action->trigger();
+        QVERIFY(!view->page());
+        QSettings().remove(u"view/pageEdges"_s);
     }
 
     // #27: a table of the tools for the terminals used; #28: the pictures of the connectors.
@@ -831,6 +905,22 @@ private slots:
         }
         model.reset(h);
         QVERIFY(exportBuildPackage(model, out + u"/m7-build-package.pdf"_s, PdfExportOptions{}, nullptr) > 0);
+        // #22: the page edges around the layout.
+        QDir(Autosave::recoveryDirectory()).removeRecursively();
+        Theme theme;
+        MainWindow window(&theme);
+        window.findChild<Document *>()->model()->reset(h);
+        window.findChild<QAction *>(u"pageEdgesAction"_s)->trigger();
+        auto *view = window.findChild<LayoutView *>();
+        window.findChild<QAction *>(u"splitViewAction"_s)->trigger();
+        window.resize(2400, 1000);
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        QTest::qWait(200);
+        view->fitInView(view->page()->paper, Qt::KeepAspectRatio);
+        QVERIFY(view->grab().save(out + u"/page-edges.png"_s));
+        QSettings().remove(u"view/pageEdges"_s);
+        QSettings().remove(u"view/split"_s);
     }
 
     // #12 step 1: the options asked before exporting or printing. Untouched, they give
