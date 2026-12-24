@@ -94,7 +94,7 @@ LibraryDialog::LibraryDialog(const Library &library, QWidget *parent)
     , m_bootParts(new BootPartsPage(this))
 {
     setWindowTitle(tr("Parts Library"));
-    resize(820, 560);
+    resize(1000, 600);
 
     auto *notice = new QLabel(tr("<b>Values shipped with the app are approximate</b> (marked \"approx.\"). "
                                  "Check them against your manufacturer's datasheets and correct them here; "

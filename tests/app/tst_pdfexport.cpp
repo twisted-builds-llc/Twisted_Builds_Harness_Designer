@@ -12,6 +12,7 @@
 #include "commands/EntityCommands.h"
 #include "layout/LayoutView.h"
 #include "ui/ExportOptionsDialog.h"
+#include "ui/LibraryDialog.h"
 #include "ui/PartImage.h"
 #include "ui/CanvasView.h"
 #include "ui/Format.h"
@@ -43,6 +44,7 @@
 #include <QMap>
 #include <QLabel>
 #include <QAction>
+#include <QTabWidget>
 #include <QTest>
 
 #include <algorithm>
@@ -905,6 +907,40 @@ private slots:
         }
         model.reset(h);
         QVERIFY(exportBuildPackage(model, out + u"/m7-build-package.pdf"_s, PdfExportOptions{}, nullptr) > 0);
+        // #27 / #28: the library dialog and the two sheets, with drawn stand-ins for pictures.
+        Library library;
+        for (int i = 0; i < int(h.connectors.size()) && i < 9; ++i) {
+            const QString number = u"PART-%1"_s.arg(i + 1);
+            h.connectors[size_t(i)].partNumber = number;
+            h.connectors[size_t(i)].pins[0].terminalPartNumber = u"T-"_s + number;
+            ConnectorPart housing;
+            housing.partNumber = number;
+            housing.cavityLabels = {u"1"_s};
+            const int width = 40 + 20 * (i % 4);
+            housing.viewImage = QStringLiteral("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 %1 60'><rect x='2' y='2' "
+                                               "width='%2' height='56' rx='6' fill='none' stroke='black' stroke-width='2'/>"
+                                               "<circle cx='20' cy='30' r='8' fill='none' stroke='black'/></svg>")
+                                    .arg(width).arg(width - 4).toUtf8();
+            library.connectorParts.push_back(housing);
+            PinPart terminal;
+            terminal.partNumber = u"T-"_s + number;
+            terminal.description = u"Size 16 socket"_s;
+            terminal.tools = {u"AF8"_s, u"TH474 (BK)"_s, u"0411-204-1605 (BL)"_s, {}};
+            library.pinParts.push_back(terminal);
+        }
+        HarnessModel withParts;
+        withParts.setUserLibrary(library);
+        withParts.reset(h);
+        PdfExportOptions only;
+        only.layout = only.schematic = only.cutList = only.pinouts = false;
+        QCOMPARE(exportBuildPackage(withParts, out + u"/connector-views.pdf"_s, only, nullptr), 2);
+        LibraryDialog dialog(library);
+        dialog.show();
+        for (int tab : {2, 3}) {
+            dialog.findChild<QTabWidget *>()->setCurrentIndex(tab);
+            QTest::qWait(50);
+            QVERIFY(dialog.grab().save(out + u"/library-%1.png"_s.arg(tab)));
+        }
         // #22: the page edges around the layout.
         QDir(Autosave::recoveryDirectory()).removeRecursively();
         Theme theme;
