@@ -511,6 +511,7 @@ void LibraryDialog::accept()
         ConnectorPart compare = *old;
         compare.approximate = p.approximate;
         compare.extra = p.extra;
+        compare.viewImage = p.viewImage; // adding a picture checks none of its values
         if (compare != p)
             p.approximate = false;
     }
@@ -523,6 +524,7 @@ void LibraryDialog::accept()
         PinPart compare = *old;
         compare.approximate = p.approximate;
         compare.extra = p.extra;
+        compare.tools = p.tools; // naming its tools checks none of its values
         if (compare != p)
             p.approximate = false;
     }

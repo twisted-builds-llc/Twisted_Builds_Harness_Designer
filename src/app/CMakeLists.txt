@@ -35,6 +35,7 @@ add_library(tbh_app_lib STATIC
     ui/HelpDialog.h ui/HelpDialog.cpp
     ui/ExportOptionsDialog.h ui/ExportOptionsDialog.cpp
     ui/FileFolders.h ui/FileFolders.cpp
+    ui/PartImage.h ui/PartImage.cpp
     ui/RevisionHistoryDialog.h ui/RevisionHistoryDialog.cpp
     ui/LibraryDialog.h ui/LibraryDialog.cpp
     ui/LibraryPartsPages.h ui/LibraryPartsPages.cpp
@@ -70,7 +71,7 @@ qt_add_resources(tbh_app_lib "default_library"
     FILES "${PROJECT_SOURCE_DIR}/resources/default-library/library.json"
           "${PROJECT_SOURCE_DIR}/resources/default-library/seeded-before-0.1.2.json"
           "${PROJECT_SOURCE_DIR}/resources/icons/twisted-harness-designer.png")
-target_link_libraries(tbh_app_lib PUBLIC tbh_core Qt6::Widgets Qt6::PrintSupport)
+target_link_libraries(tbh_app_lib PUBLIC tbh_core Qt6::Widgets Qt6::PrintSupport Qt6::Svg)
 tbh_set_warnings(tbh_app_lib)
 
 set(TBH_PACKAGING_DIR "${PROJECT_SOURCE_DIR}/packaging")

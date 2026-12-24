@@ -12,6 +12,7 @@ class QComboBox;
 class QLabel;
 class QLineEdit;
 class QListWidget;
+class QPushButton;
 class QTableWidget;
 
 namespace tbh::app {
@@ -41,6 +42,10 @@ private:
     void show(int index);
     bool storeCurrent(QString *error);
     void addPart(ConnectorPart part);
+    // The picture (#28): takes a file's bytes or the clipboard's, and shows it.
+    void chooseImage();
+    void pasteImage();
+    void showImage();
 
     std::vector<ConnectorPart> m_parts;
     int m_current = -1;
@@ -58,6 +63,9 @@ private:
     QLineEdit *m_terminals;
     QLineEdit *m_seals;
     QLineEdit *m_plugs;
+    QByteArray m_viewImage; // the selected housing's, as edited
+    QLabel *m_imagePreview;
+    QPushButton *m_removeImage;
     QLineEdit *m_accessories; // "Wedgelock: W2S; TPA: 1234-567 x2"
 };
 
@@ -68,7 +76,7 @@ class PinPartsPage : public QWidget
 
 public:
     enum Column { Kind, PartNumber, Manufacturer, Description, ContactSize, WireMin, WireMax, InsulationMin,
-                  InsulationMax, Approximate, ColumnCount };
+                  InsulationMax, Crimper, Locator, Extraction, Insertion, Approximate, ColumnCount };
 
     explicit PinPartsPage(QWidget *parent = nullptr);
 

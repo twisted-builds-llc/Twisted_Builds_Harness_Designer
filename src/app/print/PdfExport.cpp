@@ -10,6 +10,7 @@
 #include "schematic/SchematicScene.h"
 #include "ui/Format.h"
 #include "ui/NoteItem.h"
+#include "ui/PartImage.h"
 #include "ui/WireColors.h"
 #include "ui/properties/PanelWidgets.h"
 #include "ui/theme/Theme.h"
@@ -698,6 +699,22 @@ std::vector<TableBlock> bomBlocks(const Harness &harness, const Library &library
     return blocks;
 }
 
+// #27: the tools for the terminals used. Empty when none has any.
+std::vector<TableBlock> toolingBlocks(const Harness &harness, const Library &library)
+{
+    TableBlock block;
+    block.columns = {{Tr::tr("Terminal"), 1.6, Qt::AlignLeft, false, true},
+                     {Tr::tr("Description"), 2.6, Qt::AlignLeft, false, true},
+                     {Tr::tr("Crimper"), 1.4, Qt::AlignLeft, false, true},
+                     {Tr::tr("Locator"), 1.4, Qt::AlignLeft, false, true},
+                     {Tr::tr("Extraction"), 1.5, Qt::AlignLeft, false, true},
+                     {Tr::tr("Insertion"), 1.5, Qt::AlignLeft, false, true}};
+    for (const bom::ToolingLine &line : bom::toolingLines(harness, library))
+        block.rows.push_back({textCell(line.partNumber), textCell(line.description), textCell(line.tools.crimper),
+                              textCell(line.tools.locator), textCell(line.tools.extraction), textCell(line.tools.insertion)});
+    return block.rows.empty() ? std::vector<TableBlock>{} : std::vector<TableBlock>{block};
+}
+
 // #21: the revision history. Empty without one.
 std::vector<TableBlock> revisionBlocks(const Harness &harness)
 {
@@ -799,6 +816,70 @@ void drawSheetsTiled(QPainter &p, SchematicScene &scene, const QRectF &area)
         const qreal room = lastInRow ? area.right() - target.left() : target.width() + pt(9);
         p.drawText(QRectF(target.left(), target.top() - pt(14), room, pt(14)), Qt::AlignLeft | Qt::AlignVCenter,
                    QFontMetricsF(p.font(), p.device()).elidedText(parts[i].name, Qt::ElideRight, room));
+    }
+}
+
+// #28: the pictures of the connectors, all with about the same area whatever their pixels.
+constexpr qreal kViewSide = pt(252);      // 3.5 in: a square picture at its largest
+constexpr qreal kViewLabelHeight = pt(26); // the connectors' labels over the part number
+constexpr qreal kViewGap = pt(18);
+constexpr qreal kViewSmallest = 0.4;       // of kViewSide (1.4 in), before another page is used
+
+struct ViewTile
+{
+    bom::ConnectorView view;
+    QRectF rect; // relative to the page's drawing area
+};
+
+// The views on as few pages as keep them readable, in order.
+std::vector<std::vector<ViewTile>> connectorViewPages(const Harness &harness, const Library &library, const QSizeF &area)
+{
+    std::vector<bom::ConnectorView> views;
+    std::vector<QSizeF> sizes;
+    for (bom::ConnectorView &view : bom::connectorViews(harness, library)) {
+        const QSizeF size = partImage::size(view.part->viewImage);
+        if (size.isEmpty())
+            continue; // cannot be read
+        const qreal side = kViewSide / std::sqrt(size.width() * size.height());
+        sizes.push_back(size * side);
+        views.push_back(std::move(view));
+    }
+    std::vector<std::vector<ViewTile>> pages;
+    for (size_t first = 0; first < views.size();) {
+        std::vector<QRectF> tiles;
+        for (size_t count = 1; first + count <= views.size(); ++count) {
+            const std::vector<QSizeF> some(sizes.begin() + qsizetype(first), sizes.begin() + qsizetype(first + count));
+            std::vector<QRectF> next = tileInRows(some, area, kViewGap, kViewLabelHeight, 1.0);
+            if (count > 1 && next[0].width() < kViewSmallest * some[0].width())
+                break;
+            tiles = std::move(next);
+        }
+        std::vector<ViewTile> page;
+        for (const QRectF &tile : tiles)
+            page.push_back({views[first + page.size()], tile});
+        first += page.size();
+        pages.push_back(std::move(page));
+    }
+    return pages;
+}
+
+void drawConnectorViews(QPainter &p, const std::vector<ViewTile> &tiles, const QRectF &area)
+{
+    for (size_t i = 0; i < tiles.size(); ++i) {
+        const QRectF target = tiles[i].rect.translated(area.topLeft());
+        partImage::paint(p, target, tiles[i].view.part->viewImage);
+        // The text may run on to the next picture, or to the page edge.
+        const bool lastInRow = i + 1 == tiles.size() || tiles[i + 1].rect.left() <= tiles[i].rect.left();
+        const qreal room = (lastInRow ? area.right() : area.left() + tiles[i + 1].rect.left() - pt(6)) - target.left();
+        auto line = [&](qreal top, const QFont &with, const QColor &color, const QString &text) {
+            p.setFont(with);
+            p.setPen(color);
+            p.drawText(QRectF(target.left(), target.top() - kViewLabelHeight + top, room, pt(11)),
+                       Qt::AlignLeft | Qt::AlignVCenter,
+                       QFontMetricsF(p.font(), p.device()).elidedText(text, Qt::ElideRight, room));
+        };
+        line(0, font(9, true), kInk, tiles[i].view.connectors.join(QStringLiteral(", ")));
+        line(pt(11), font(8), kCaption, tiles[i].view.part->partNumber);
     }
 }
 
@@ -1040,7 +1121,8 @@ void drawNotes(QPainter &p, const QRectF &box, const NotesContent &content)
 
 } // namespace
 
-std::vector<QRectF> tileInRows(const std::vector<QSizeF> &sizes, const QSizeF &area, qreal gap, qreal labelHeight)
+std::vector<QRectF> tileInRows(const std::vector<QSizeF> &sizes, const QSizeF &area, qreal gap, qreal labelHeight,
+                               qreal maxScale)
 {
     if (sizes.empty())
         return {};
@@ -1071,7 +1153,7 @@ std::vector<QRectF> tileInRows(const std::vector<QSizeF> &sizes, const QSizeF &a
     };
     // The largest scale that fits. No tile can be larger than the page.
     qreal low = 0;
-    qreal high = std::numeric_limits<qreal>::max();
+    qreal high = maxScale;
     for (const QSizeF &size : sizes)
         high = std::min({high, area.width() / size.width(), area.height() / size.height()});
     for (int i = 0; i < 50; ++i) {
@@ -1391,6 +1473,17 @@ int paintSheets(const HarnessModel &source, QPagedPaintDevice &device, PrintCont
                        cutList);
     if (drawings && options.pinouts && !onlyOne && !pinouts.empty())
         addTableSheets(Tr::tr("Connector Pinouts"), QString(), pinouts);
+    if (drawings && options.connectorViews && !onlyOne) {
+        for (const std::vector<ViewTile> &page : connectorViewPages(harness, model.library(), content.size()))
+            sheets.push_back({Tr::tr("Connector Views"), QString(),
+                              [page](QPainter &p, const QRectF &area) { drawConnectorViews(p, page, area); }});
+    }
+    std::vector<TableBlock> tooling;
+    if (drawings && options.tooling && !onlyOne)
+        tooling = toolingBlocks(harness, model.library());
+    fitNotes(tooling, painter, content.width());
+    if (!tooling.empty())
+        addTableSheets(Tr::tr("Suggested Tooling"), QString(), tooling);
     // Kept here: the sheets point into the blocks until they are painted.
     // From the harness with its part numbers (they group the lines), less the hidden columns.
     std::vector<TableBlock> bomTables;

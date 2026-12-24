@@ -57,4 +57,25 @@ struct PinoutTable
 // without them.
 std::vector<PinoutTable> pinoutTables(const Harness &harness);
 
+// Suggested tooling (#27): one line per terminal, seal or cavity plug to buy (as the BOM
+// counts them: not what comes with a pre-made part, nor factory parts) whose library entry
+// names a tool, in BOM order.
+struct ToolingLine
+{
+    QString partNumber;
+    QString description; // from the library
+    PinPart::Tools tools;
+};
+std::vector<ToolingLine> toolingLines(const Harness &harness, const Library &library);
+
+// The housings whose picture (#28, ConnectorPart::viewImage) belongs with the pinouts: one per
+// part number, in connector order, with the connectors that use it. Connectors without a
+// picture, and factory ones no add-on wire goes to, are left out.
+struct ConnectorView
+{
+    const ConnectorPart *part = nullptr; // in `library`
+    QStringList connectors;              // labels
+};
+std::vector<ConnectorView> connectorViews(const Harness &harness, const Library &library);
+
 } // namespace tbh::bom

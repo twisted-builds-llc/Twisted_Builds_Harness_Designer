@@ -100,6 +100,32 @@ private slots:
         QCOMPARE(example.pinParts[0].contactSize, u"16"_s);
     }
 
+    // #27 / #28: tool columns, and what an import without them must not take away.
+    void tools()
+    {
+        const PartsCsv example = readPartsCsv(partsCsvTemplate());
+        QCOMPARE(example.pinParts[0].tools,
+                 (PinPart::Tools{u"EXAMPLE-CRIMPER"_s, u"EXAMPLE-LOCATOR"_s, u"EXAMPLE-EXTRACTOR"_s, {}}));
+        QVERIFY(example.pinParts[1].tools.isEmpty());
+        const PartsCsv shortNames =
+            readPartsCsv("Type,Part number,Extraction,Insertion\r\nterminal,T9,EX,IN\r\n");
+        QCOMPARE(shortNames.pinParts.at(0).tools, (PinPart::Tools{{}, {}, u"EX"_s, u"IN"_s}));
+        Library library;
+        library.pinParts = example.pinParts;
+        library.connectorParts = example.connectorParts;
+        library.connectorParts[0].viewImage = "picture";
+        const PartsCsv plain = readPartsCsv("Type,Part number,Description,Cavities\r\nterminal,EXAMPLE-T1,New text,\r\n"
+                                            "housing,EXAMPLE-H4,New housing,1-4\r\n");
+        int added = 0, replaced = 0;
+        mergeImportedParts(library, plain, &added, &replaced);
+        QCOMPARE(added, 0);
+        QCOMPARE(replaced, 2);
+        const PinPart *t1 = library.pinPart(PinPartKind::Terminal, u"EXAMPLE-T1"_s);
+        QCOMPARE(t1->description, u"New text"_s);
+        QCOMPARE(t1->tools.crimper, u"EXAMPLE-CRIMPER"_s);
+        QCOMPARE(library.connectorPart(u"EXAMPLE-H4"_s)->viewImage, QByteArray("picture"));
+    }
+
     void templateReadsBack()
     {
         const PartsCsv parts = readPartsCsv(partsCsvTemplate());

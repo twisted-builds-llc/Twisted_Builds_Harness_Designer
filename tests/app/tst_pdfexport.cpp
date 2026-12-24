@@ -8,6 +8,7 @@
 #include "bom/BomCsv.h"
 #include "Preferences.h"
 #include "ui/ExportOptionsDialog.h"
+#include "ui/PartImage.h"
 #include "ui/CanvasView.h"
 #include "ui/Format.h"
 #include "ui/MainWindow.h"
@@ -193,6 +194,98 @@ private slots:
         }
         // Side by side in one row they were 1000 / (3 tiles.. = 2720 + 9 gaps) = 0.33 at most.
         QVERIFY(many[0].width() / 450 > 0.5);
+    }
+
+    // #27: a table of the tools for the terminals used; #28: the pictures of the connectors.
+    void toolingAndConnectorViews()
+    {
+        HarnessModel model;
+        Harness h = bomSample();
+        Library library;
+        ConnectorPart housing;
+        housing.partNumber = h.connectors[0].partNumber;
+        QVERIFY(!housing.partNumber.isEmpty());
+        for (int i = 0; i < int(h.connectors[0].pins.size()); ++i)
+            housing.cavityLabels << h.connectors[0].pins[size_t(i)].label;
+        h.connectors[0].pins[0].terminalPartNumber = u"0462-201-16141"_s;
+        h.connectors[0].pins[1].terminalPartNumber = u"NO-TOOLS"_s;
+        PinPart terminal;
+        terminal.partNumber = u"0462-201-16141"_s;
+        terminal.description = u"Deutsch size 16"_s;
+        PinPart other;
+        other.partNumber = u"NO-TOOLS"_s;
+        library.connectorParts = {housing};
+        library.pinParts = {terminal, other};
+        auto print = [&](const PdfExportOptions &options, RecordingPrinter &printer) {
+            model.setUserLibrary(library);
+            model.reset(h);
+            return paintSheets(model, printer, PrintContent::BuildPackage, options, nullptr);
+        };
+        // Nothing to show: no sheets.
+        RecordingPrinter none;
+        QCOMPARE(print({}, none), 4);
+        library.pinParts[0].tools = {u"AF8"_s, u"TH474 (BK)"_s, u"0411-204-1605 (BL)"_s, {}};
+        QImage face(300, 100, QImage::Format_RGB32);
+        face.fill(Qt::white);
+        QString error;
+        library.connectorParts[0].viewImage = partImage::prepared(face, &error);
+        QVERIFY2(!library.connectorParts[0].viewImage.isEmpty(), qPrintable(error));
+        RecordingPrinter both;
+        QCOMPARE(print({}, both), 6);
+        const QString views = both.pageText(4), tools = both.pageText(5);
+        QVERIFY(views.contains(u"Connector Views"_s));
+        QVERIFY(views.contains(h.connectors[0].label));
+        QVERIFY(views.contains(housing.partNumber));
+        for (const QString &text : {u"Suggested Tooling"_s, u"0462-201-16141"_s, u"Deutsch size 16"_s, u"AF8"_s, u"TH474 (BK)"_s,
+                                    u"0411-204-1605 (BL)"_s, u"Insertion"_s})
+            QVERIFY2(tools.contains(text), qPrintable(text));
+        QVERIFY(!tools.contains(u"NO-TOOLS"_s));
+        // Off, and with the part numbers hidden (a picture can give the part away).
+        PdfExportOptions off;
+        off.connectorViews = off.tooling = false;
+        RecordingPrinter without;
+        QCOMPARE(print(off, without), 4);
+        PdfExportOptions hidden;
+        hidden.hidePartNumbers = true;
+        RecordingPrinter shared;
+        QCOMPARE(print(hidden, shared), 4);
+        // One picture for connectors of one part; a picture that cannot be read is passed over.
+        h.connectors[1].partNumber = housing.partNumber;
+        RecordingPrinter twice;
+        QCOMPARE(print({}, twice), 6);
+        QVERIFY(twice.pageText(4).contains(h.connectors[0].label + u", "_s + h.connectors[1].label));
+        library.connectorParts[0].viewImage = "not a picture";
+        RecordingPrinter broken;
+        QCOMPARE(print({}, broken), 5);
+        for (const auto &preset : ExportOptionsDialog::presets()) {
+            QCOMPARE(preset.choices.value(u"tooling"_s).toBool(), preset.name == u"Full build package"_s);
+            QCOMPARE(preset.choices.value(u"connectorViews"_s).toBool(), preset.name == u"Full build package"_s);
+        }
+    }
+
+    void partImages()
+    {
+        QString error;
+        // Large bitmaps are scaled to 1200 on the longer side; small ones are kept as they are.
+        const QByteArray large = partImage::prepared(QImage(2400, 600, QImage::Format_RGB32), &error);
+        QCOMPARE(partImage::size(large), QSizeF(1200, 300));
+        QCOMPARE(partImage::prepared(large, &error), large);
+        const QByteArray svg = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'>"
+                               "<rect width='40' height='20' fill='#ff0000'/></svg>";
+        QCOMPARE(partImage::prepared(svg, &error), svg);
+        QCOMPARE(partImage::size(svg), QSizeF(40, 20));
+        // 100 x 100: a 2:1 picture fills the middle half.
+        QImage target(100, 100, QImage::Format_RGB32);
+        target.fill(Qt::white);
+        QPainter p(&target);
+        QVERIFY(partImage::paint(p, QRectF(0, 0, 100, 100), svg));
+        QVERIFY(!partImage::paint(p, QRectF(0, 0, 100, 100), "junk"));
+        p.end();
+        QCOMPARE(target.pixelColor(50, 50), QColor(255, 0, 0));
+        QCOMPARE(target.pixelColor(50, 10), QColor(255, 255, 255));
+        QVERIFY(partImage::prepared(QByteArray("junk"), &error).isEmpty());
+        QVERIFY(!error.isEmpty());
+        QVERIFY(partImage::prepared(QByteArray("<svg broken"), &error).isEmpty());
     }
 
     // #21: the history is the last sheet, only when there is one and its box is ticked.

@@ -11,7 +11,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 # Qt 6.8 LTS is the minimum supported version (CI pins 6.8.x).
-find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Widgets PrintSupport Test LinguistTools)
+find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Widgets PrintSupport Svg Test LinguistTools)
 # Source strings are English. To add a language, list it in I18N_TRANSLATED_LANGUAGES
 # (e.g. "de fr") and run: cmake --build <build dir> --target update_translations
 # (see translations/README.md).

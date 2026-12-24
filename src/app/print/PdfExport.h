@@ -10,6 +10,8 @@
 #include <QImage>
 #include <QPageSize>
 
+#include <limits>
+
 class QPagedPaintDevice;
 
 namespace tbh::app {
@@ -46,6 +48,10 @@ struct PdfExportOptions
     // Dale (#16): the cut list's Supplied (pre-made) table; on by default.
     bool suppliedWires = true;
     bool pinouts = true;
+    // After the pinouts, when the parts library has them for the parts used: pictures of the
+    // connectors (#28) and the tools for the terminals (#27). Not with hidePartNumbers.
+    bool connectorViews = true;
+    bool tooling = true;
     // The revision history (#21) as the last sheet, when the harness has one.
     bool revisions = true;
     // Phase 9 D, share-safe copies (all off by default): leave out part numbers (connectors,
@@ -81,7 +87,7 @@ struct PdfExportOptions
     // Circuits listed under splices and eyelets on the schematic (View > Show Splice Circuits).
     bool connectionLists = false;
     // At least one sheet chosen for the build package (one that is sure to print: the
-    // revision history does only when there is one).
+    // connector views, tooling and revision history do only when there are any).
     bool anySheet() const { return layout || schematic || cutList || pinouts || bom; }
 };
 
@@ -98,7 +104,9 @@ Harness shareSafeHarness(Harness harness, const PdfExportOptions &options);
 // Lays rectangles of `sizes` out in rows, in order, at the one scale that makes them as large
 // as fits in `area` (#26), `gap` apart and each with `labelHeight` free above it. The block is
 // centred across and starts at the top; one rectangle per size, relative to the area.
-std::vector<QRectF> tileInRows(const std::vector<QSizeF> &sizes, const QSizeF &area, qreal gap, qreal labelHeight);
+// `maxScale` limits that scale.
+std::vector<QRectF> tileInRows(const std::vector<QSizeF> &sizes, const QSizeF &area, qreal gap, qreal labelHeight,
+                               qreal maxScale = std::numeric_limits<qreal>::max());
 
 // Keys of the wire cut list's columns, in the order of the BOM's Cut List tab: cut, number,
 // circuit, wire, endA, endB, color, gauge, type, cable, length, note.

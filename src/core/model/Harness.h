@@ -582,6 +582,19 @@ struct PinPart {
     // Housings such as the Deutsch HDP or MIL-DTL-38999 mix sizes; see
     // ConnectorPart::cavitySizes. Empty = not specified (fits any cavity).
     QString contactSize;
+    // Tools to fit and remove it, as the shop names them (#27); each may be empty.
+    struct Tools {
+        QString crimper;
+        QString locator; // or die / positioner
+        QString extraction;
+        QString insertion;
+        bool isEmpty() const
+        {
+            return crimper.isEmpty() && locator.isEmpty() && extraction.isEmpty() && insertion.isEmpty();
+        }
+        bool operator==(const Tools &) const = default;
+    };
+    Tools tools;
     bool approximate = false; // see WireType::approximate
     QJsonObject extra;
 
@@ -613,6 +626,9 @@ struct ConnectorPart {
     QStringList seals;
     QStringList plugs;
     std::vector<HousingAccessory> accessories; // wedgelock, TPA, CPA...; empty = none
+    // A picture of it, e.g. the mating face with its cavity numbers (#28): the bytes of a PNG,
+    // JPEG or SVG file, given by the user. Empty = none.
+    QByteArray viewImage;
     bool approximate = false; // see WireType::approximate
     QJsonObject extra;
 

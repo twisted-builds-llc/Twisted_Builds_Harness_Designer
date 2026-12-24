@@ -552,6 +552,13 @@ with new ids; embedded parts the user's libraries lack are added to the drawing'
   written only when it is not 1. The BOM counts each accessory `quantity` times per connector of
   the housing (factory connectors excepted). Omitted when there are none; files and libraries
   without the key have none. Older versions keep the key unchanged on save.
+- `viewImage` (optional, v0.1.4, connector parts, #28; no schema bump): the housing's picture, the
+  bytes of a PNG, JPEG or SVG file in base64. The app stores at most 512 KB, bitmaps at most 1200
+  pixels on the longer side. A picture that cannot be read is left out of the drawing, not an
+  error. Omitted when there is none. Older versions keep it.
+- `tools` (optional, v0.1.4, pin parts, #27; no schema bump): the shop's tools for the part, e.g.
+  `{ "crimper": "AF8", "locator": "TH474", "extraction": "0411-204-1605", "insertion": "..." }`, all
+  free text, each written only when given. Omitted when there are none. Older versions keep it.
 - `contactSize` (optional, v0.1.2, pin parts): the contact size the part is made for, e.g.
   `"16"` or `"22D"`. Omitted when not specified (fits any cavity). Sizes compare ignoring case,
   spaces and a leading "size" ("Size 16" = "16"). Since v0.1.3 a part that fits several sizes
@@ -689,7 +696,7 @@ semicolon separated, quotes allowed, UTF-8. *Save CSV Template...* writes an exa
 | Terminals, Seals, Plugs | housings | part numbers separated by `;` or `,` |
 | Wire from, Wire to | terminals | `20 AWG`, `0.5 mm2`; no unit = AWG |
 | Insulation min, Insulation max | terminals, seals | outer diameter in mm |
-
+| Crimper, Locator, Extraction tool, Insertion tool | terminals, seals, plugs | text (v0.1.4). Left empty, a replaced part keeps the tools it has |
 | Boot kind | boots | `straight` (default), `45`, `90`, `t`, `y`, `multi-leg` or `inline` |
 | Material, Adhesive | boots | text |
 | Openings | boots | `label expanded/recovered` per opening in mm, separated by `;`, connector end first: `A 25.4/11.4; B 12.7/4.3`; sizes may be left out (`A; B`) |

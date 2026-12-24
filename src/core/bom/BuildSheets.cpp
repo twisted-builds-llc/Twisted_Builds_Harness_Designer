@@ -159,4 +159,47 @@ std::vector<PinoutTable> pinoutTables(const Harness &harness)
     return tables;
 }
 
+std::vector<ToolingLine> toolingLines(const Harness &harness, const Library &library)
+{
+    std::vector<ToolingLine> lines;
+    for (const PartLine &line : buildBom(harness, library).parts) {
+        PinPartKind kind;
+        if (line.category == PartCategory::Terminal)
+            kind = PinPartKind::Terminal;
+        else if (line.category == PartCategory::Seal)
+            kind = PinPartKind::Seal;
+        else if (line.category == PartCategory::CavityPlug)
+            kind = PinPartKind::Plug;
+        else
+            continue;
+        const PinPart *part = library.pinPart(kind, line.partNumber);
+        if (part && !part->tools.isEmpty())
+            lines.push_back({part->partNumber, part->description, part->tools});
+    }
+    return lines;
+}
+
+std::vector<ConnectorView> connectorViews(const Harness &harness, const Library &library)
+{
+    auto hasAddOnWire = [&](const Connector &c) {
+        return std::any_of(harness.wires.begin(), harness.wires.end(), [&](const Wire &w) {
+            const auto *a = std::get_if<PinRef>(&w.endA);
+            const auto *b = std::get_if<PinRef>(&w.endB);
+            return !w.factory && ((a && a->connectorId == c.id) || (b && b->connectorId == c.id));
+        });
+    };
+    std::vector<ConnectorView> views;
+    for (const Connector &c : harness.connectors) {
+        const ConnectorPart *part = library.connectorPart(c.partNumber.trimmed());
+        if (!part || part->viewImage.isEmpty() || (c.factory && !hasAddOnWire(c)))
+            continue;
+        const auto it = std::find_if(views.begin(), views.end(), [&](const ConnectorView &v) { return v.part == part; });
+        if (it != views.end())
+            it->connectors << c.label;
+        else
+            views.push_back({part, {c.label}});
+    }
+    return views;
+}
+
 } // namespace tbh::bom

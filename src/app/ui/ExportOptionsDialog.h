@@ -86,6 +86,8 @@ private:
     QCheckBox *m_cutList = nullptr;
     QCheckBox *m_suppliedWires = nullptr; // Dale (#16): the Supplied (pre-made) table
     QCheckBox *m_pinouts = nullptr;
+    QCheckBox *m_connectorViews = nullptr;
+    QCheckBox *m_tooling = nullptr;
     QCheckBox *m_revisions = nullptr;
     QCheckBox *m_schematicOverview = nullptr;
     QLabel *m_noSheets = nullptr;

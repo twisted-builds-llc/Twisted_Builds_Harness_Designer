@@ -308,6 +308,12 @@ PartsCsv readPartsCsv(const QByteArray &data)
         part.manufacturer = cell("manufacturer");
         part.description = cell("description");
         part.contactSize = cell("contactsize");
+        auto either = [&](const char *key, const char *other) {
+            const QString text = cell(key);
+            return text.isEmpty() ? cell(other) : text;
+        };
+        part.tools = {cell("crimper"), cell("locator"), either("extractiontool", "extraction"),
+                      either("insertiontool", "insertion")};
         bool ok = true;
         for (const auto &[key, gauge, mm2] : {std::tuple{"wirefrom", &part.wireMin, &part.wireMinMm2},
                                               std::tuple{"wireto", &part.wireMax, &part.wireMaxMm2}}) {
@@ -337,10 +343,10 @@ QByteArray partsCsvTemplate()
     return QByteArrayLiteral(
         "Type,Part number,Manufacturer,Description,Family,Contacts,Cavities,Terminals,Seals,Plugs,"
         "Wire from,Wire to,Insulation min (mm),Insulation max (mm),Boot kind,Material,Adhesive,Openings,"
-        "Fits connectors,Contact size,Accessories\r\n"
+        "Fits connectors,Contact size,Accessories,Crimper,Locator,Extraction tool,Insertion tool\r\n"
         "housing,EXAMPLE-H4,Example Co,4-way plug,Example series,female,1-4,EXAMPLE-T1;EXAMPLE-T2,"
         "EXAMPLE-S1,EXAMPLE-P1,,,,,,,,,,16: 1-2; 12: 3-4,Wedgelock: EXAMPLE-W4; TPA: EXAMPLE-TPA x2\r\n"
-        "terminal,EXAMPLE-T1,Example Co,Socket,,,,,,,20 AWG / 0.5 mm2,16 AWG / 1.5 mm2,1.4,3.0,,,,,,16\r\n"
+        "terminal,EXAMPLE-T1,Example Co,Socket,,,,,,,20 AWG / 0.5 mm2,16 AWG / 1.5 mm2,1.4,3.0,,,,,,16,,EXAMPLE-CRIMPER,EXAMPLE-LOCATOR,EXAMPLE-EXTRACTOR,\r\n"
         "terminal,EXAMPLE-T2,Example Co,Socket,,,,,,,0.75 mm2,1.5 mm2,,,,,,,,12\r\n"
         "seal,EXAMPLE-S1,Example Co,Wire seal,,,,,,,,,1.4,2.1,,,,,,\r\n"
         "plug,EXAMPLE-P1,Example Co,Cavity plug,,,,,,,,,,,,,,,,\r\n"
@@ -355,7 +361,11 @@ void mergeImportedParts(Library &library, const PartsCsv &imported, int *added, 
     for (const ConnectorPart &part : imported.connectorParts) {
         const bool exists = library.connectorPart(part.partNumber);
         ++(exists ? *replaced : *added);
-        putLast(library.connectorParts, part,
+        // A CSV file holds no pictures: the one the housing has stays.
+        ConnectorPart merged = part;
+        if (exists && merged.viewImage.isEmpty())
+            merged.viewImage = library.connectorPart(part.partNumber)->viewImage;
+        putLast(library.connectorParts, std::move(merged),
                 [](const ConnectorPart &a, const ConnectorPart &b) { return a.partNumber == b.partNumber; });
     }
     for (const BootPart &part : imported.bootParts) {
@@ -367,7 +377,11 @@ void mergeImportedParts(Library &library, const PartsCsv &imported, int *added, 
     for (const PinPart &part : imported.pinParts) {
         const bool exists = library.pinPart(part.kind, part.partNumber);
         ++(exists ? *replaced : *added);
-        putLast(library.pinParts, part, [](const PinPart &a, const PinPart &b) {
+        // Nor does one without tools (written before there were tool columns) take them away.
+        PinPart merged = part;
+        if (exists && merged.tools.isEmpty())
+            merged.tools = library.pinPart(part.kind, part.partNumber)->tools;
+        putLast(library.pinParts, std::move(merged), [](const PinPart &a, const PinPart &b) {
             return a.kind == b.kind && a.partNumber == b.partNumber;
         });
     }

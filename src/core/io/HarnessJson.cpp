@@ -1316,6 +1316,7 @@ Library readLibrary(ObjectReader r)
             accessory.quantity = std::max(1, int(ar.number("quantity", 1)));
             p.accessories.push_back(accessory);
         }
+        p.viewImage = QByteArray::fromBase64(pr.string("viewImage").toLatin1());
         p.approximate = pr.boolean("approximate", false);
         p.extra = pr.extra();
         if (library.connectorPart(p.partNumber))
@@ -1338,6 +1339,11 @@ Library readLibrary(ObjectReader r)
         p.insulationMinMm = pr.optionalNumber("insulationMinMm");
         p.insulationMaxMm = pr.optionalNumber("insulationMaxMm");
         p.contactSize = pr.string("contactSize").trimmed();
+        if (pr.has("tools")) {
+            ObjectReader tools(pr.object("tools"), context + QStringLiteral(".tools"));
+            p.tools = {tools.string("crimper"), tools.string("locator"), tools.string("extraction"),
+                       tools.string("insertion")};
+        }
         p.approximate = pr.boolean("approximate", false);
         p.extra = pr.extra();
         if (library.pinPart(p.kind, p.partNumber))
@@ -1462,6 +1468,10 @@ QJsonObject writeLibrary(const Library &library)
             }
             o[u"accessories"] = accessories;
         }
+        if (p.viewImage.isEmpty())
+            o.remove(u"viewImage");
+        else
+            o[u"viewImage"] = QString::fromLatin1(p.viewImage.toBase64());
         o[u"approximate"] = p.approximate;
         connectorParts.append(o);
     }
@@ -1488,6 +1498,17 @@ QJsonObject writeLibrary(const Library &library)
             o.remove(u"contactSize");
         else
             o[u"contactSize"] = p.contactSize;
+        o.remove(u"tools");
+        if (!p.tools.isEmpty()) {
+            QJsonObject tools;
+            for (const auto &[key, value] : {std::pair{u"crimper"_s, p.tools.crimper}, std::pair{u"locator"_s, p.tools.locator},
+                                             std::pair{u"extraction"_s, p.tools.extraction},
+                                             std::pair{u"insertion"_s, p.tools.insertion}}) {
+                if (!value.isEmpty())
+                    tools[key] = value;
+            }
+            o[u"tools"] = tools;
+        }
         o[u"approximate"] = p.approximate;
         pinParts.append(o);
     }

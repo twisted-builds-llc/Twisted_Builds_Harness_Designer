@@ -21,4 +21,8 @@ void rememberExport(const QString &harnessPath, const QString &folder);
 QString harnessFolder();
 void rememberHarness(const QString &harnessPath);
 
+// Where to choose a picture for a library part: the folder of the last one, else the pictures folder.
+QString pictureFolder();
+void rememberPicture(const QString &path);
+
 } // namespace tbh::app::fileFolders

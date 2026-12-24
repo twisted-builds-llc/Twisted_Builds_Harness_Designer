@@ -6,6 +6,13 @@
 - **Revision history** ([#21](https://github.com/twisted-builds-llc/Twisted_Builds_Harness_Designer/issues/21)): *History...* beside Revision in the Harness panel lists each
   revision with its description, approval and date, and can set the title block's revision to the
   latest. It prints as the last sheet of the build package when there is one.
+- **Connector views** ([#28](https://github.com/twisted-builds-llc/Twisted_Builds_Harness_Designer/issues/28)): give a housing in the parts library a picture (PNG, JPEG or
+  SVG; *Choose...* or *Paste* a datasheet screenshot), and the build package prints the pictures of
+  the connectors used, tiled, after the pinouts. Pictures are kept in the library and in the harness
+  files that use them, at most 512 KB each.
+- **Suggested tooling** ([#27](https://github.com/twisted-builds-llc/Twisted_Builds_Harness_Designer/issues/27)): terminals, seals and plugs in the parts library take a crimper,
+  locator, extraction and insertion tool (also as CSV import columns). The build package lists the
+  tools for the terminals used. No tools are seeded: fill in the ones your shop uses.
 - **All Sheets page fills the page** ([#26](https://github.com/twisted-builds-llc/Twisted_Builds_Harness_Designer/issues/26)): a schematic with many sheets prints them in rows, as
   large as fits, instead of ever smaller in one row. Untick *with an All Sheets overview page* in the
   export options to leave the page out.

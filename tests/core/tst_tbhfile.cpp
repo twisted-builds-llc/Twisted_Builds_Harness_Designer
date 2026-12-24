@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "io/FileFormat.h"
 #include "io/HarnessJson.h"
+#include "model/Library.h"
 #include "io/TbhFile.h"
 #include "io/ZipArchive.h"
 #include "model/Harness.h"
@@ -651,6 +652,31 @@ private slots:
         const auto loaded = io::deserializeHarness(entries, nullptr);
         QVERIFY(loaded);
         QCOMPARE(loaded->notes[1].canvas, NoteCanvas::Schematic);
+    }
+
+    // #27 / #28: tools and pictures of library parts, embedded with the parts the harness uses.
+    void toolsAndPicturesRoundTrip()
+    {
+        Library library;
+        ConnectorPart housing;
+        housing.partNumber = u"H1"_s;
+        housing.cavityLabels = {u"1"_s};
+        PinPart terminal;
+        terminal.partNumber = u"T1"_s;
+        library.connectorParts = {housing};
+        library.pinParts = {terminal};
+        const QByteArray plain = io::serializeLibrary(library);
+        QVERIFY(!plain.contains("viewImage"));
+        QVERIFY(!plain.contains("tools"));
+        library.connectorParts[0].viewImage = QByteArray::fromHex("89504e470d0a1a0a00ff");
+        library.pinParts[0].tools = {u"AF8"_s, u"TH474 (BK)"_s, {}, {}};
+        QString error;
+        const auto read = io::deserializeLibrary(io::serializeLibrary(library), &error);
+        QVERIFY2(read, qPrintable(error));
+        QCOMPARE(*read, library);
+        Harness h = sampleHarness();
+        h.connectors[0].partNumber = u"H1"_s;
+        QCOMPARE(usedLibraryEntries(h, library).connectorParts.at(0).viewImage, library.connectorParts[0].viewImage);
     }
 
     // #21: written only when there is a history, read back in order.

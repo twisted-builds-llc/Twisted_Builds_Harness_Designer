@@ -38,6 +38,8 @@ constexpr auto kSuppliedWiresKey = "export/suppliedWires";
 constexpr auto kPinoutsKey = "export/pinouts";
 constexpr auto kSchematicOverviewKey = "export/schematicOverview";
 constexpr auto kRevisionsKey = "export/revisions";
+constexpr auto kToolingKey = "export/tooling";
+constexpr auto kConnectorViewsKey = "export/connectorViews";
 constexpr auto kHidePartNumbersKey = "export/hidePartNumbers";
 constexpr auto kHideHarnessPartNumberKey = "export/hideHarnessPartNumber";
 constexpr auto kHideManufacturersKey = "export/hideManufacturers";
@@ -50,6 +52,8 @@ constexpr auto kPresetsKey = "export/presets";
 const QStringList &choiceKeys()
 {
     static const QStringList keys = {u"layout"_s, u"schematic"_s, u"cutList"_s, u"suppliedWires"_s, u"pinouts"_s, u"bom"_s,
+                                     u"connectorViews"_s,
+                                     u"tooling"_s,
                                      u"revisions"_s,
                                      u"schematicOverview"_s,
                                      u"description"_s, u"titleDescription"_s, u"flagNotes"_s, u"hidePartNumbers"_s,
@@ -90,7 +94,7 @@ ExportOptionsDialog::ExportOptionsDialog(const QString &title, std::optional<QPa
         // Phase 9 C: presets.
         m_preset = new QComboBox(this);
         m_preset->setAccessibleName(tr("Preset"));
-        auto *savePreset = new QPushButton(tr("Sa&ve As..."), this);
+        auto *savePreset = new QPushButton(tr("Save &As..."), this);
         savePreset->setToolTip(tr("Save these choices as a preset of your own"));
         m_renamePreset = new QPushButton(tr("&Rename..."), this);
         m_deletePreset = new QPushButton(tr("Dele&te"), this);
@@ -188,7 +192,7 @@ ExportOptionsDialog::ExportOptionsDialog(const QString &title, std::optional<QPa
         m_bom = addSheet(tr("&Bill of materials (parts, wire, cables, sleeving, other items)"), saved.bom,
                          tr("BOM sheets after the pinouts, as on the BOM tab"));
         // #26: the page with every schematic sheet, on the schematic's row; only with it.
-        m_schematicOverview = new QCheckBox(tr("with an All Sheets overvie&w page"), sheetsBox);
+        m_schematicOverview = new QCheckBox(tr("with an All Sheets o&verview page"), sheetsBox);
         m_schematicOverview->setAccessibleName(tr("All Sheets overview page"));
         m_schematicOverview->setToolTip(tr("A page with every schematic sheet, small, before the sheets themselves "
                                            "(only when there are several)"));
@@ -201,6 +205,13 @@ ExportOptionsDialog::ExportOptionsDialog(const QString &title, std::optional<QPa
                                tr("The table from the Harness panel's Revision History, as the last sheet "
                                   "(only when the harness has one)"));
         shareRow(m_layout, {m_revisions});
+        m_tooling = addSheet(tr("Suggested toolin&g"), saved.tooling,
+                             tr("Crimper, locator, extraction and insertion tools of the terminals used (only those "
+                                "with tools in the parts library)"));
+        m_connectorViews = addSheet(tr("Connector vie&ws"), saved.connectorViews,
+                                    tr("The pictures of the connectors used (only those with a picture in the parts "
+                                       "library; left out with the part numbers hidden)"));
+        shareRow(m_pinouts, {m_connectorViews, m_tooling});
         m_noSheets = new QLabel(tr("Choose at least one sheet."), sheetsBox);
         sheetsLayout->addWidget(m_noSheets);
         layout->addWidget(sheetsBox);
@@ -275,7 +286,7 @@ ExportOptionsDialog::ExportOptionsDialog(const QString &title, std::optional<QPa
 
 QList<QCheckBox *> ExportOptionsDialog::choiceBoxes() const
 {
-    return {m_layout, m_schematic, m_cutList, m_suppliedWires, m_pinouts, m_bom, m_schematicOverview, m_revisions, m_notes, m_titleDescription, m_flagNotes,
+    return {m_layout, m_schematic, m_cutList, m_suppliedWires, m_pinouts, m_bom, m_schematicOverview, m_revisions, m_tooling, m_connectorViews, m_notes, m_titleDescription, m_flagNotes,
             m_hidePartNumbers, m_hideHarnessPartNumber, m_hideManufacturers, m_hideLengths, m_notice};
 }
 
@@ -286,10 +297,12 @@ std::vector<ExportOptionsDialog::Preset> ExportOptionsDialog::presets()
     result.push_back({tr("Full build package"), choicesOf(full), true});
     PdfExportOptions review;
     review.layout = review.cutList = review.pinouts = review.bom = review.revisions = false;
+    review.connectorViews = review.tooling = false;
     review.hidePartNumbers = review.hideManufacturers = review.hideLengths = review.notice = true;
     result.push_back({tr("Customer review"), choicesOf(review), true});
     PdfExportOptions quote;
     quote.schematic = quote.cutList = quote.pinouts = quote.revisions = false;
+    quote.connectorViews = quote.tooling = false;
     quote.bom = true;
     result.push_back({tr("Supplier quote"), choicesOf(quote), true});
     const QVariantMap mine = QSettings().value(QLatin1StringView(kPresetsKey)).toMap();
@@ -308,6 +321,8 @@ QVariantMap ExportOptionsDialog::choicesOf(const PdfExportOptions &o)
             {u"bom"_s, o.bom},
             {u"schematicOverview"_s, o.schematicOverview},
             {u"revisions"_s, o.revisions},
+            {u"tooling"_s, o.tooling},
+            {u"connectorViews"_s, o.connectorViews},
             {u"description"_s, o.description},
             {u"titleDescription"_s, o.titleDescription},
             {u"flagNotes"_s, o.flagNotes},
@@ -336,6 +351,10 @@ void ExportOptionsDialog::applyChoices(const QVariantMap &c, PdfExportOptions &o
     o.schematicOverview = c.value(u"schematicOverview"_s, true).toBool();
     // A preset saved before the box prints as it did then.
     o.revisions = c.value(u"revisions"_s, false).toBool();
+    // A preset saved before the box prints as it did then.
+    o.tooling = c.value(u"tooling"_s, false).toBool();
+    // A preset saved before the box prints as it did then.
+    o.connectorViews = c.value(u"connectorViews"_s, false).toBool();
     flag(u"description"_s, o.description);
     // A preset saved before Phase 11 has no titleDescription: Description then meant both
     // places, so it keeps printing both.
@@ -363,6 +382,8 @@ void ExportOptionsDialog::setChoices(const PdfExportOptions &o)
     m_bom->setChecked(o.bom);
     m_schematicOverview->setChecked(o.schematicOverview);
     m_revisions->setChecked(o.revisions);
+    m_tooling->setChecked(o.tooling);
+    m_connectorViews->setChecked(o.connectorViews);
     m_notes->setChecked(o.description);
     m_titleDescription->setChecked(o.titleDescription);
     m_flagNotes->setChecked(o.flagNotes);
@@ -543,6 +564,8 @@ void ExportOptionsDialog::applyTo(PdfExportOptions &options) const
         options.cutList = m_cutList->isChecked();
         options.suppliedWires = m_suppliedWires->isChecked();
         options.pinouts = m_pinouts->isChecked();
+        options.connectorViews = m_connectorViews->isChecked();
+        options.tooling = m_tooling->isChecked();
         options.revisions = m_revisions->isChecked();
         options.schematicOverview = m_schematicOverview->isChecked();
     }
@@ -575,6 +598,8 @@ void ExportOptionsDialog::save() const
         settings.setValue(QLatin1StringView(kCutListKey), m_cutList->isChecked());
         settings.setValue(QLatin1StringView(kSuppliedWiresKey), m_suppliedWires->isChecked());
         settings.setValue(QLatin1StringView(kPinoutsKey), m_pinouts->isChecked());
+        settings.setValue(QLatin1StringView(kConnectorViewsKey), m_connectorViews->isChecked());
+        settings.setValue(QLatin1StringView(kToolingKey), m_tooling->isChecked());
         settings.setValue(QLatin1StringView(kRevisionsKey), m_revisions->isChecked());
         settings.setValue(QLatin1StringView(kSchematicOverviewKey), m_schematicOverview->isChecked());
     }
@@ -617,6 +642,8 @@ void ExportOptionsDialog::applySaved(PdfExportOptions &options)
     options.pinouts = settings.value(QLatin1StringView(kPinoutsKey), PdfExportOptions{}.pinouts).toBool();
     options.schematicOverview = settings.value(QLatin1StringView(kSchematicOverviewKey), PdfExportOptions{}.schematicOverview).toBool();
     options.revisions = settings.value(QLatin1StringView(kRevisionsKey), PdfExportOptions{}.revisions).toBool();
+    options.tooling = settings.value(QLatin1StringView(kToolingKey), PdfExportOptions{}.tooling).toBool();
+    options.connectorViews = settings.value(QLatin1StringView(kConnectorViewsKey), PdfExportOptions{}.connectorViews).toBool();
     options.hidePartNumbers = settings.value(QLatin1StringView(kHidePartNumbersKey), false).toBool();
     options.hideManufacturers = settings.value(QLatin1StringView(kHideManufacturersKey), false).toBool();
     options.hideLengths = settings.value(QLatin1StringView(kHideLengthsKey), false).toBool();

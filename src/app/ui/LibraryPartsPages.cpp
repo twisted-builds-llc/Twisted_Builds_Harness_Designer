@@ -4,10 +4,18 @@
 #include "model/Library.h"
 #include "model/PinLabels.h"
 #include "model/Queries.h"
+#include "ui/FileFolders.h"
+#include "ui/PartImage.h"
 #include "ui/TableColumns.h"
 #include "ui/properties/PanelWidgets.h"
 
+#include <QClipboard>
 #include <QComboBox>
+#include <QFile>
+#include <QFileDialog>
+#include <QGuiApplication>
+#include <QMessageBox>
+#include <QPainter>
 #include <QFormLayout>
 #include <QHBoxLayout>
 #include <QHeaderView>
@@ -126,6 +134,8 @@ ConnectorPartsPage::ConnectorPartsPage(QWidget *parent)
     , m_terminals(new QLineEdit(m_form))
     , m_seals(new QLineEdit(m_form))
     , m_plugs(new QLineEdit(m_form))
+    , m_imagePreview(new QLabel(m_form))
+    , m_removeImage(new QPushButton(tr("Remove"), m_form))
     , m_accessories(new QLineEdit(m_form))
 {
     m_filter->setPlaceholderText(tr("Filter by part number, family, maker..."));
@@ -190,6 +200,35 @@ ConnectorPartsPage::ConnectorPartsPage(QWidget *parent)
     form->addRow(tr("Seals:"), m_seals);
     form->addRow(tr("Cavity plugs:"), m_plugs);
     form->addRow(tr("Accessories:"), m_accessories);
+    auto *chooseImage = new QPushButton(tr("Choose..."), m_form);
+    chooseImage->setAccessibleName(tr("Choose a picture of the housing"));
+    chooseImage->setToolTip(tr("A PNG, JPEG or SVG picture of the housing, e.g. its mating face with the cavity "
+                               "numbers. It prints on the Connector Views sheet of the build package and is kept in "
+                               "the harness files that use the housing."));
+    auto *pasteImage = new QPushButton(tr("Paste"), m_form);
+    pasteImage->setAccessibleName(tr("Paste a picture of the housing"));
+    pasteImage->setToolTip(tr("Use the picture on the clipboard, e.g. a screenshot of the datasheet"));
+    m_removeImage->setAccessibleName(tr("Remove the picture of the housing"));
+    m_imagePreview->setAccessibleName(tr("Picture of the housing"));
+    m_imagePreview->setFixedHeight(110);
+    m_imagePreview->setMinimumWidth(150);
+    m_imagePreview->setAlignment(Qt::AlignCenter);
+    m_imagePreview->setFrameShape(QFrame::StyledPanel);
+    auto *imageButtons = new QVBoxLayout;
+    imageButtons->addWidget(chooseImage);
+    imageButtons->addWidget(pasteImage);
+    imageButtons->addWidget(m_removeImage);
+    imageButtons->addStretch();
+    auto *imageRow = new QHBoxLayout;
+    imageRow->addWidget(m_imagePreview, 1);
+    imageRow->addLayout(imageButtons);
+    form->addRow(tr("Picture:"), imageRow);
+    connect(chooseImage, &QPushButton::clicked, this, &ConnectorPartsPage::chooseImage);
+    connect(pasteImage, &QPushButton::clicked, this, &ConnectorPartsPage::pasteImage);
+    connect(m_removeImage, &QPushButton::clicked, this, [this] {
+        m_viewImage.clear();
+        showImage();
+    });
 
     auto *splitter = new QSplitter(this);
     splitter->addWidget(left);
@@ -253,6 +292,59 @@ void ConnectorPartsPage::addPart(ConnectorPart part)
     m_partNumber->selectAll();
 }
 
+void ConnectorPartsPage::chooseImage()
+{
+    const QString path = QFileDialog::getOpenFileName(this, tr("Picture of the Housing"), fileFolders::pictureFolder(),
+                                                      tr("Pictures (*.png *.jpg *.jpeg *.svg)"));
+    if (path.isEmpty())
+        return;
+    fileFolders::rememberPicture(path);
+    QFile file(path);
+    QString error = file.open(QIODevice::ReadOnly) ? QString() : file.errorString();
+    const QByteArray image = error.isEmpty() ? partImage::prepared(file.readAll(), &error) : QByteArray();
+    if (image.isEmpty()) {
+        QMessageBox::warning(this, tr("Picture of the Housing"), error);
+        return;
+    }
+    m_viewImage = image;
+    showImage();
+}
+
+void ConnectorPartsPage::pasteImage()
+{
+    QString error;
+    const QByteArray image = partImage::prepared(QGuiApplication::clipboard()->image(), &error);
+    if (image.isEmpty()) {
+        QMessageBox::warning(this, tr("Picture of the Housing"), error);
+        return;
+    }
+    m_viewImage = image;
+    showImage();
+}
+
+void ConnectorPartsPage::showImage()
+{
+    m_removeImage->setEnabled(!m_viewImage.isEmpty());
+    if (m_viewImage.isEmpty()) {
+        m_imagePreview->setText(tr("None"));
+        return;
+    }
+    // On white, as it prints: most are black line drawings.
+    const qreal ratio = devicePixelRatioF();
+    const QSizeF size = partImage::size(m_viewImage).scaled(320, 100, Qt::KeepAspectRatio);
+    QPixmap pixmap((size * ratio).toSize().expandedTo(QSize(1, 1)));
+    pixmap.setDevicePixelRatio(ratio);
+    pixmap.fill(Qt::white);
+    QPainter painter(&pixmap);
+    painter.setRenderHint(QPainter::Antialiasing);
+    const bool shown = partImage::paint(painter, QRectF(QPointF(), size), m_viewImage);
+    painter.end();
+    if (shown)
+        m_imagePreview->setPixmap(pixmap);
+    else
+        m_imagePreview->setText(tr("This picture cannot be read."));
+}
+
 void ConnectorPartsPage::load(const std::vector<ConnectorPart> &parts)
 {
     m_parts = parts;
@@ -305,6 +397,8 @@ void ConnectorPartsPage::show(int index)
     m_seals->setText(joinList(part.seals));
     m_plugs->setText(joinList(part.plugs));
     m_accessories->setText(housingAccessoriesText(part.accessories));
+    m_viewImage = part.viewImage;
+    showImage();
 }
 
 bool ConnectorPartsPage::storeCurrent(QString *error)
@@ -344,6 +438,7 @@ bool ConnectorPartsPage::storeCurrent(QString *error)
     part.seals = splitList(m_seals->text());
     part.plugs = splitList(m_plugs->text());
     part.accessories = *accessories;
+    part.viewImage = m_viewImage;
     return true;
 }
 
@@ -376,7 +471,11 @@ PinPartsPage::PinPartsPage(QWidget *parent)
     m_table->setAccessibleName(tr("Terminals, seals and plugs"));
     m_table->setHorizontalHeaderLabels({tr("Kind"), tr("Part number"), tr("Manufacturer"), tr("Description"),
                                         tr("Contact size"), tr("Wire from"), tr("Wire to"),
-                                        tr("Insulation Ø min (mm)"), tr("Insulation Ø max (mm)"), QString()});
+                                        tr("Insulation Ø min (mm)"), tr("Insulation Ø max (mm)"), tr("Crimper"),
+                                        tr("Locator"), tr("Extraction tool"), tr("Insertion tool"), QString()});
+    for (int column : {Crimper, Locator, Extraction, Insertion})
+        m_table->horizontalHeaderItem(column)->setToolTip(
+            tr("Tools for the part, as your shop names them. They print as Suggested Tooling in the build package."));
     m_table->horizontalHeaderItem(ContactSize)->setToolTip(
         tr("Contact (cavity) size the part is made for, e.g. \"16\" or \"22D\", for housings that mix sizes. "
            "A part that fits several sizes lists them all, e.g. \"12, 16\". "
@@ -395,7 +494,8 @@ PinPartsPage::PinPartsPage(QWidget *parent)
     TableColumns *columns = TableColumns::install(
         m_table, u"library/pinParts"_s,
         {u"kind"_s, u"partNumber"_s, u"manufacturer"_s, u"description"_s, u"contactSize"_s, u"wireFrom"_s,
-         u"wireTo"_s, u"insulationMin"_s, u"insulationMax"_s, u"approximate"_s});
+         u"wireTo"_s, u"insulationMin"_s, u"insulationMax"_s, u"crimper"_s, u"locator"_s,
+         u"extraction"_s, u"insertion"_s, u"approximate"_s});
     columns->setMenuName(Approximate, tr("Approximate"));
     sortOnHeaderClick(m_table);
 
@@ -466,6 +566,10 @@ void PinPartsPage::addRow(const PinPart &p, int loaded)
     m_table->setItem(row, WireMax, new QTableWidgetItem(wireRatingText(p.wireMax, p.wireMaxMm2)));
     m_table->setItem(row, InsulationMin, new QTableWidgetItem(number(p.insulationMinMm)));
     m_table->setItem(row, InsulationMax, new QTableWidgetItem(number(p.insulationMaxMm)));
+    m_table->setItem(row, Crimper, new QTableWidgetItem(p.tools.crimper));
+    m_table->setItem(row, Locator, new QTableWidgetItem(p.tools.locator));
+    m_table->setItem(row, Extraction, new QTableWidgetItem(p.tools.extraction));
+    m_table->setItem(row, Insertion, new QTableWidgetItem(p.tools.insertion));
     auto *approx = new QTableWidgetItem(p.approximate ? tr("approx.") : QString());
     approx->setFlags(Qt::ItemIsEnabled);
     m_table->setItem(row, Approximate, approx);
@@ -499,6 +603,7 @@ bool PinPartsPage::store(std::vector<PinPart> *parts, QString *error)
         p.manufacturer = text(Manufacturer);
         p.description = text(Description);
         p.contactSize = text(ContactSize);
+        p.tools = {text(Crimper), text(Locator), text(Extraction), text(Insertion)};
         if (p.partNumber.isEmpty()) {
             *error = tr("Terminals, seals and plugs, row %1: enter a part number.").arg(row + 1);
             return false;
