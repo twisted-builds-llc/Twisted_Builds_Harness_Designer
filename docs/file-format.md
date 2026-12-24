@@ -99,6 +99,10 @@ Loading fails with a message if:
   copyright part of the share-safe notice on printed copies (export options). Written only
   when set; absent = the Preferences company name at print time. No schema change; older
   versions keep it.
+- `revisions` (v0.1.4, optional, #21): the revision history, oldest first:
+  `[{ "revision": "B", "description": "...", "approved": "MEH", "date": "2026-03-31" }]`. All four are
+  free text. Written only when there are any. `revision` above stays the current revision (title
+  block) and is not derived from the list. No schema change; older versions keep it.
 - `premade` (v0.1.3, optional, #16): `pigtail` | `patchCord`. The file is an assembly saved
   as a pre-made part, bought as one part number (`partNumber`). Written only when set;
   absent = a drawing or an ordinary assembly. Older versions keep it and list the file as an

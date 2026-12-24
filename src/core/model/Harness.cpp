@@ -12,6 +12,38 @@ QString newId()
     return QUuid::createUuid().toString(QUuid::WithoutBraces);
 }
 
+QString nextRevision(const QString &revision)
+{
+    QString text = revision.trimmed();
+    if (text.isEmpty())
+        return QStringLiteral("A");
+    auto isDigit = [](QChar c) { return c >= u'0' && c <= u'9'; };
+    auto isUpper = [](QChar c) { return c >= u'A' && c <= u'Z'; };
+    auto isLower = [](QChar c) { return c >= u'a' && c <= u'z'; };
+    const QChar last = text.back();
+    if (!isDigit(last) && !isUpper(last) && !isLower(last))
+        return {};
+    // Count the last character up, carrying to the ones of its kind before it ("AZ" -> "BA",
+    // "19" -> "20"), and add one in front when all of them carried ("Z" -> "AA", "99" -> "100").
+    qsizetype first = text.size();
+    while (first > 0 && (isDigit(last) ? isDigit(text[first - 1]) : isUpper(last) ? isUpper(text[first - 1])
+                                                                                 : isLower(text[first - 1])))
+        --first;
+    const QChar low = isDigit(last) ? u'0' : isUpper(last) ? u'A' : u'a';
+    const QChar high = isDigit(last) ? u'9' : isUpper(last) ? u'Z' : u'z';
+    // A word such as "draft" is not a letter to count up.
+    if (!isDigit(last) && text.size() - first > 2)
+        return {};
+    for (qsizetype i = text.size() - 1; i >= first; --i) {
+        if (text[i] != high) {
+            text[i] = QChar(text[i].unicode() + 1);
+            return text;
+        }
+        text[i] = low;
+    }
+    return text.insert(first, isDigit(last) ? QChar(u'1') : low);
+}
+
 bool Cable::contains(const QString &wireId) const
 {
     return wireId == shieldWireId || std::find(wireIds.begin(), wireIds.end(), wireId) != wireIds.end();

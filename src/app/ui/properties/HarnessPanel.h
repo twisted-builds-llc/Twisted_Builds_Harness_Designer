@@ -11,6 +11,7 @@ class QComboBox;
 class QDoubleSpinBox;
 class QLabel;
 class QLineEdit;
+class QPushButton;
 
 namespace tbh::app {
 
@@ -30,11 +31,14 @@ private:
     void refresh();
     void commitInfo();
     void commitSettings();
+    void editRevisions();
+    void pushInfo(HarnessInfo info);
 
     Document *m_document;
     QLineEdit *m_name;
     QLineEdit *m_partNumber;
     QLineEdit *m_revision;
+    QPushButton *m_revisions = nullptr; // Revision History...
     QLineEdit *m_author;
     QLineEdit *m_copyrightOwner = nullptr;
     QComboBox *m_units;

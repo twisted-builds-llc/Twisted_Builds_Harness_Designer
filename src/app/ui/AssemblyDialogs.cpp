@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "ui/AssemblyDialogs.h"
 
+#include "ui/FileFolders.h"
 #include "ui/properties/PremadeIncludesEditor.h"
 
 #include "model/Assembly.h"
@@ -215,7 +216,7 @@ InsertAssemblyDialog::InsertAssemblyDialog(std::vector<libraryStore::AssemblyFil
     connect(m_table, &QTableWidget::cellDoubleClicked, this, [this](int row) { chooseRow(row); });
     connect(m_insert, &QPushButton::clicked, this, [this] { chooseRow(m_table->currentRow()); });
     connect(fromFile, &QPushButton::clicked, this, [this] {
-        const QString path = QFileDialog::getOpenFileName(this, tr("Insert from File"), QString(),
+        const QString path = QFileDialog::getOpenFileName(this, tr("Insert from File"), fileFolders::harnessFolder(),
                                                           tr("Harness files (*.tbh)"));
         if (!path.isEmpty())
             chooseFile(path);

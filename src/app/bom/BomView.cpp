@@ -9,6 +9,7 @@
 #include "print/PdfExport.h"
 #include "ui/TableColumns.h"
 #include "commands/EntityCommands.h"
+#include "ui/FileFolders.h"
 #include "ui/Format.h"
 #include "ui/TextSizeCombo.h"
 #include "ui/WireColors.h"
@@ -812,8 +813,7 @@ void BomView::exportCsv()
     base.replace(QRegularExpression(QStringLiteral("[\\\\/:*?\"<>|]")), QStringLiteral("_"));
     if (base.trimmed().isEmpty())
         base = QStringLiteral("harness");
-    const QString startDir = m_document->filePath().isEmpty() ? QDir::homePath()
-                                                              : QFileInfo(m_document->filePath()).absolutePath();
+    const QString startDir = fileFolders::exportFolder(m_document->filePath());
     QString error;
     bool ok = false;
     QString target;
@@ -825,11 +825,15 @@ void BomView::exportCsv()
         if (!target.endsWith(QStringLiteral(".csv"), Qt::CaseInsensitive))
             target += QStringLiteral(".csv");
         ok = writeCsv(target, false, base, &error);
+        if (ok)
+            fileFolders::rememberExport(m_document->filePath(), QFileInfo(target).absolutePath());
     } else {
         target = QFileDialog::getExistingDirectory(this, tr("Export BOM to Folder"), startDir);
         if (target.isEmpty())
             return;
         ok = writeCsv(target, true, base, &error);
+        if (ok)
+            fileFolders::rememberExport(m_document->filePath(), target);
     }
     if (!ok)
         QMessageBox::warning(this, tr("Export BOM"), error);

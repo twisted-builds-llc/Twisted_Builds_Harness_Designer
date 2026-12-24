@@ -25,6 +25,7 @@
 #include <algorithm>
 #include <cmath>
 #include <functional>
+#include <limits>
 
 namespace tbh::app {
 
@@ -697,6 +698,21 @@ std::vector<TableBlock> bomBlocks(const Harness &harness, const Library &library
     return blocks;
 }
 
+// #21: the revision history. Empty without one.
+std::vector<TableBlock> revisionBlocks(const Harness &harness)
+{
+    if (harness.info.revisions.empty())
+        return {};
+    TableBlock block;
+    block.columns = {{Tr::tr("Revision"), 1.0, Qt::AlignLeft, false, true},
+                     {Tr::tr("Description"), 6.0, Qt::AlignLeft, false, true},
+                     {Tr::tr("Approved"), 1.4, Qt::AlignLeft, false, true},
+                     {Tr::tr("Date"), 1.2, Qt::AlignLeft, false, true}};
+    for (const RevisionEntry &e : harness.info.revisions)
+        block.rows.push_back({textCell(e.revision), textCell(e.description), textCell(e.approved), textCell(e.date)});
+    return {block};
+}
+
 QString unitsName(Units units)
 {
     switch (units) {
@@ -741,8 +757,9 @@ void drawScene(QPainter &p, QGraphicsScene &scene, const QRectF &area, const QSt
     scene.render(&p, area, items.adjusted(-10, -10, 10, 10), Qt::KeepAspectRatio);
 }
 
-// Every schematic sheet in a row, at one scale, each under its name and in a thin frame.
-void drawSheetsSideBySide(QPainter &p, SchematicScene &scene, const QRectF &area)
+// Every schematic sheet on one page, at one scale, each under its name and in a thin frame:
+// in rows, in sheet order, as many to a row as give the largest drawings (#26).
+void drawSheetsTiled(QPainter &p, SchematicScene &scene, const QRectF &area)
 {
     struct Part
     {
@@ -752,11 +769,14 @@ void drawSheetsSideBySide(QPainter &p, SchematicScene &scene, const QRectF &area
     };
     const Schematic &schematic = scene.model()->harness().schematic;
     std::vector<Part> parts;
+    std::vector<QSizeF> sizes;
     for (int i = 0; i < int(schematic.sheets.size()); ++i) {
         scene.setCurrentSheet(schematic.sheets[size_t(i)].id);
         const QRectF rect = visibleItemsRect(scene);
-        if (!rect.isEmpty())
+        if (!rect.isEmpty()) {
             parts.push_back({schematic.sheets[size_t(i)].id, sheetDisplayName(schematic, i), rect.adjusted(-10, -10, 10, 10)});
+            sizes.push_back(parts.back().rect.size());
+        }
     }
     if (parts.empty()) {
         p.setFont(font(10));
@@ -764,29 +784,21 @@ void drawSheetsSideBySide(QPainter &p, SchematicScene &scene, const QRectF &area
         p.drawText(area, Qt::AlignCenter, Tr::tr("Nothing is placed on the schematic yet."));
         return;
     }
-    constexpr qreal kGap = 120; // scene units between sheets
-    const qreal labelHeight = pt(14);
-    qreal width = kGap * qreal(parts.size() - 1);
-    qreal height = 0;
-    for (const Part &part : parts) {
-        width += part.rect.width();
-        height = std::max(height, part.rect.height());
-    }
-    const qreal scale = std::min(area.width() / width, (area.height() - labelHeight) / height);
-    qreal x = area.left() + (area.width() - width * scale) / 2;
-    const qreal y = area.top() + labelHeight;
-    for (const Part &part : parts) {
-        const QRectF target(x, y, part.rect.width() * scale, part.rect.height() * scale);
-        scene.setCurrentSheet(part.id);
-        scene.render(&p, target, part.rect, Qt::KeepAspectRatio);
+    const std::vector<QRectF> tiles = tileInRows(sizes, area.size(), pt(12), pt(14));
+    for (size_t i = 0; i < parts.size(); ++i) {
+        const QRectF target = tiles[i].translated(area.topLeft());
+        scene.setCurrentSheet(parts[i].id);
+        scene.render(&p, target, parts[i].rect, Qt::KeepAspectRatio);
         p.setBrush(Qt::NoBrush);
         p.setPen(QPen(kCaption, pt(0.5)));
         p.drawRect(target);
         p.setFont(font(8, true));
         p.setPen(kInk);
-        p.drawText(QRectF(target.left(), area.top(), std::max(target.width(), pt(120)), labelHeight),
-                   Qt::AlignLeft | Qt::AlignVCenter, part.name);
-        x += (part.rect.width() + kGap) * scale;
+        // The name may run on over the gap, or to the page edge at the end of a row.
+        const bool lastInRow = i + 1 == parts.size() || tiles[i + 1].top() > tiles[i].top() + 1;
+        const qreal room = lastInRow ? area.right() - target.left() : target.width() + pt(9);
+        p.drawText(QRectF(target.left(), target.top() - pt(14), room, pt(14)), Qt::AlignLeft | Qt::AlignVCenter,
+                   QFontMetricsF(p.font(), p.device()).elidedText(parts[i].name, Qt::ElideRight, room));
     }
 }
 
@@ -1027,6 +1039,52 @@ void drawNotes(QPainter &p, const QRectF &box, const NotesContent &content)
 }
 
 } // namespace
+
+std::vector<QRectF> tileInRows(const std::vector<QSizeF> &sizes, const QSizeF &area, qreal gap, qreal labelHeight)
+{
+    if (sizes.empty())
+        return {};
+    // The tiles at `scale`, each row filled before the next starts; `used` is the space taken.
+    auto layOut = [&](qreal scale, QSizeF &used) {
+        std::vector<QRectF> tiles;
+        qreal x = 0, y = 0, rowHeight = 0, width = 0;
+        for (const QSizeF &size : sizes) {
+            const QSizeF tile = size * scale;
+            if (x > 0 && x + tile.width() > area.width() + 1e-6) {
+                x = 0;
+                y += rowHeight + gap;
+                rowHeight = 0;
+            }
+            tiles.emplace_back(QPointF(x, y + labelHeight), tile);
+            x += tile.width();
+            width = std::max(width, x);
+            x += gap;
+            rowHeight = std::max(rowHeight, labelHeight + tile.height());
+        }
+        used = QSizeF(width, y + rowHeight);
+        return tiles;
+    };
+    auto fits = [&](qreal scale) {
+        QSizeF used;
+        layOut(scale, used);
+        return used.width() <= area.width() + 1e-6 && used.height() <= area.height() + 1e-6;
+    };
+    // The largest scale that fits. No tile can be larger than the page.
+    qreal low = 0;
+    qreal high = std::numeric_limits<qreal>::max();
+    for (const QSizeF &size : sizes)
+        high = std::min({high, area.width() / size.width(), area.height() / size.height()});
+    for (int i = 0; i < 50; ++i) {
+        const qreal middle = (low + high) / 2;
+        (fits(middle) ? low : high) = middle;
+    }
+    QSizeF used;
+    std::vector<QRectF> tiles = layOut(low, used);
+    const qreal left = std::max(0.0, (area.width() - used.width()) / 2);
+    for (QRectF &tile : tiles)
+        tile.translate(left, 0);
+    return tiles;
+}
 
 QStringList cutListColumnKeys()
 {
@@ -1277,8 +1335,8 @@ int paintSheets(const HarnessModel &source, QPagedPaintDevice &device, PrintCont
                           },
                           true});
     }
-    // One schematic sheet prints as before. Several print side by side on one page first,
-    // then one page each.
+    // One schematic sheet prints as before. Several print together on one page first
+    // (`schematicOverview`), then one page each.
     const auto &schematicSheets = harness.schematic.sheets;
     if (!drawings || !printSchematic) {
         // Cut list only, or no schematic sheets chosen.
@@ -1287,9 +1345,9 @@ int paintSheets(const HarnessModel &source, QPagedPaintDevice &device, PrintCont
                               drawScene(p, schematic, area, Tr::tr("Nothing is placed on the schematic yet."));
                           }});
     } else {
-        if (!onlyOne)
+        if (!onlyOne && options.schematicOverview)
             sheets.push_back({Tr::tr("Schematic - All Sheets"), QString(),
-                              [&](QPainter &p, const QRectF &area) { drawSheetsSideBySide(p, schematic, area); }});
+                              [&](QPainter &p, const QRectF &area) { drawSheetsTiled(p, schematic, area); }});
         for (int i = 0; i < int(schematicSheets.size()); ++i) {
             const QString id = schematicSheets[size_t(i)].id;
             if (onlyOne && id != onlySheet)
@@ -1347,6 +1405,12 @@ int paintSheets(const HarnessModel &source, QPagedPaintDevice &device, PrintCont
         addTableSheets(Tr::tr("Bill of Materials"), Tr::tr("Lengths are cut lengths; \"with waste\" adds the harness waste factor."),
                            bomTables);
     }
+    std::vector<TableBlock> revisions;
+    if (drawings && options.revisions && !onlyOne)
+        revisions = revisionBlocks(harness);
+    fitNotes(revisions, painter, content.width());
+    if (!revisions.empty())
+        addTableSheets(Tr::tr("Revision History"), QString(), revisions);
 
     const int count = int(sheets.size());
     if (count == 0) {

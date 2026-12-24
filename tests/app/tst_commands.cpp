@@ -18,6 +18,7 @@
 #include "ui/properties/HarnessPanel.h"
 #include "ui/properties/ConnectorPanel.h"
 #include "ui/properties/PremadeIncludesEditor.h"
+#include "ui/RevisionHistoryDialog.h"
 #include "ui/properties/WirePanel.h"
 
 #include <QCheckBox>
@@ -37,6 +38,8 @@
 #include <QLineEdit>
 #include <QPushButton>
 #include <QTableView>
+#include <QTableWidget>
+#include <QDate>
 #include <QUndoStack>
 
 #include <QSettings>
@@ -1272,6 +1275,84 @@ private slots:
 
     // Phase 9 D: Harness panel > Copyright owner: one undo step, saved in the harness; its
     // placeholder shows the Preferences company used when it is empty.
+    // #21: the dialog's table and what it gives back; one undo step for history and revision.
+    void revisionHistoryDialog()
+    {
+        HarnessInfo info;
+        info.revision = u"C"_s;
+        auto tableOf = [](RevisionHistoryDialog &dialog) { return dialog.findChild<QTableWidget *>(); };
+        {
+            // The first entry is the revision the harness is at, dated today.
+            RevisionHistoryDialog first(info);
+            QCOMPARE(first.result(), info);
+            first.addEntry();
+            QCOMPARE(tableOf(first)->item(0, 0)->text(), u"C"_s);
+            QCOMPARE(tableOf(first)->item(0, 3)->text(), QDate::currentDate().toString(Qt::ISODate));
+        }
+        info.revisions = {{u"B"_s, u"wiring"_s, u"MEH"_s, u"2026-03-30"_s}, {u"C"_s, u"typo"_s, u"MEH"_s, u"2026-04-22"_s}};
+        RevisionHistoryDialog dialog(info);
+        QTableWidget *table = tableOf(dialog);
+        QCheckBox *setRevision = dialog.findChild<QCheckBox *>();
+        QVERIFY(setRevision->isHidden()); // the title block is at C already
+        dialog.addEntry();
+        QCOMPARE(table->rowCount(), 3);
+        QCOMPARE(table->item(2, 0)->text(), u"D"_s);
+        QCOMPARE(table->item(2, 2)->text(), u"MEH"_s);
+        table->item(2, 1)->setText(u"new part"_s);
+        QVERIFY(!setRevision->isHidden());
+        QVERIFY(setRevision->text().contains(u"from C to D"_s));
+        QCOMPARE(dialog.result().revision, u"D"_s);
+        QCOMPARE(dialog.result().revisions.size(), size_t(3));
+        setRevision->setChecked(false);
+        QCOMPARE(dialog.result().revision, u"C"_s);
+        // Reorder, remove, and rows left empty.
+        auto button = [&](const QString &text) {
+            for (QPushButton *b : dialog.findChildren<QPushButton *>())
+                if (b->text() == text)
+                    return b;
+            return static_cast<QPushButton *>(nullptr);
+        };
+        table->setCurrentCell(2, 0);
+        button(u"Move &Up"_s)->click();
+        QCOMPARE(dialog.result().revisions[1].revision, u"D"_s);
+        QCOMPARE(table->currentRow(), 1);
+        button(u"Re&move"_s)->click();
+        QCOMPARE(dialog.result().revisions, info.revisions);
+        for (int c = 0; c < 4; ++c)
+            table->item(1, c)->setText(u" "_s);
+        QCOMPARE(dialog.result().revisions.size(), size_t(1));
+    }
+
+    void revisionHistoryFromThePanel()
+    {
+        Document doc;
+        HarnessPanel panel(&doc);
+        QPushButton *history = nullptr;
+        for (QPushButton *b : panel.findChildren<QPushButton *>())
+            if (b->text().startsWith(u"&History"_s))
+                history = b;
+        QVERIFY(history);
+        const int before = doc.undoStack()->count();
+        QTimer::singleShot(0, &panel, [] {
+            auto *dialog = qobject_cast<RevisionHistoryDialog *>(QApplication::activeModalWidget());
+            QVERIFY(dialog);
+            dialog->addEntry(); // the description cell is open for typing
+            dialog->findChild<QTableWidget *>()->findChild<QLineEdit *>()->setText(u"init"_s);
+            dialog->accept();
+        });
+        history->click();
+        const HarnessInfo &info = doc.model()->harness().info;
+        QCOMPARE(info.revisions.size(), size_t(1));
+        QCOMPARE(info.revisions[0].revision, u"A"_s);
+        QCOMPARE(info.revisions[0].description, u"init"_s); // the open cell is kept
+        QCOMPARE(info.revision, u"A"_s);
+        QCOMPARE(history->text(), u"&History (1)..."_s);
+        QCOMPARE(doc.undoStack()->count(), before + 1);
+        doc.undoStack()->undo();
+        QVERIFY(info.revisions.empty() && info.revision.isEmpty());
+        QCOMPARE(history->text(), u"&History..."_s);
+    }
+
     void copyrightOwnerField()
     {
         QSettings().remove(u"preferences/companyName"_s);

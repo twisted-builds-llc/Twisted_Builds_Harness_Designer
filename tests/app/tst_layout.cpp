@@ -899,6 +899,46 @@ private slots:
         QVERIFY(scene.nodeItem(u"n3"_s)->labelRect().left() > 21);
     }
 
+    // #25: on a curve that rises beside its middle, the caption above the middle was drawn
+    // over the curve. It goes below there, and stays above everywhere else.
+    void curvedSegmentCaptionClearsTheCurve()
+    {
+        HarnessModel model;
+        SelectionModel selection(&model);
+        model.reset(sample());
+        LayoutScene scene(&model, &selection);
+        LayoutSegmentItem *item = scene.segmentItem(u"s1"_s);
+        item->setCaption(u"30 in"_s, u"\u00d8 ~0.20 in \u00b7 4 wires"_s);
+        auto crosses = [&] {
+            for (int i = 0; i <= 200; ++i) {
+                if (item->labelPolygon().containsPoint(item->pointAt(i / 200.0), Qt::OddEvenFill))
+                    return true;
+            }
+            return false;
+        };
+        const QPointF a = item->endA(), b = item->endB();
+        QVERIFY(!item->captionBelow()); // straight: above, as always
+        QVERIFY(item->labelRect().bottom() < item->midpoint().y());
+        LayoutSegment s = item->segment();
+        // Sagging 120 (a "U"): below. Arched up 120: above. Hardly bent (8 over 300): above.
+        for (const auto &[sag, below] : {std::pair(120.0, true), std::pair(-120.0, false), std::pair(8.0, false)}) {
+            s.bend = bendThroughMidpoint(a, b, QPointF(150, sag));
+            QVERIFY(s.bend);
+            scene.previewSegment(s);
+            QCOMPARE(item->captionBelow(), below);
+            QVERIFY(!crosses());
+            QVERIFY(item->boundingRect().contains(item->labelRect()));
+        }
+        // A vertical one reads upwards with its caption on the left: bowed right it moves over.
+        LayoutSegment v = scene.segmentItem(u"s3"_s)->segment(); // (300,0) to (300,200)
+        LayoutSegmentItem *vertical = scene.segmentItem(u"s3"_s);
+        vertical->setCaption(u"30 in"_s, u"\u00d8 ~0.20 in \u00b7 4 wires"_s);
+        QVERIFY(vertical->labelRect().right() < 300);
+        v.bend = bendThroughMidpoint(QPointF(300, 0), QPointF(300, 200), QPointF(390, 100));
+        scene.previewSegment(v);
+        QVERIFY(vertical->labelRect().left() > 390);
+    }
+
     void bendGeometry()
     {
         const QPointF a(0, 0), b(100, 0);

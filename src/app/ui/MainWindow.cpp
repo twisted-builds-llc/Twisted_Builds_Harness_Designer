@@ -15,6 +15,7 @@
 #include "layout/LayoutScene.h"
 #include "schematic/SchematicScene.h"
 #include "ui/ExportOptionsDialog.h"
+#include "ui/FileFolders.h"
 #include "ui/HelpDialog.h"
 #include "io/TbhFile.h"
 #include "model/Assembly.h"
@@ -728,7 +729,9 @@ void MainWindow::createMenus()
     file->addAction(tr("Save &As..."), QKeySequence::SaveAs, this, &MainWindow::saveAs);
     file->addSeparator();
     file->addAction(tr("&Export BOM (CSV)..."), this, [this] { m_bom->exportCsv(); });
-    file->addAction(tr("Export Build Package (&PDF)..."), this, [this] { exportPdf(PrintContent::BuildPackage); });
+    QAction *exportPackage = file->addAction(tr("Export Build Package (&PDF)..."), QKeySequence(Qt::CTRL | Qt::Key_E), this,
+                                             [this] { exportPdf(PrintContent::BuildPackage); });
+    exportPackage->setObjectName(QStringLiteral("exportBuildPackageAction"));
     file->addAction(tr("Export &Cut List (PDF)..."), this, [this] { exportPdf(PrintContent::CutList); });
     QAction *exportSheet = file->addAction(tr("E&xport Current Sheet (PDF)..."), this,
                                            [this] { exportCurrentSheet(currentSheetKind()); });
@@ -1384,7 +1387,8 @@ void MainWindow::openWithDialog()
 {
     if (!maybeSave())
         return;
-    const QString path = QFileDialog::getOpenFileName(this, tr("Open harness"), {}, fileFilter());
+    const QString path = QFileDialog::getOpenFileName(this, tr("Open harness"), fileFolders::harnessFolder(),
+                                                      fileFilter());
     if (!path.isEmpty())
         openFile(path);
 }
@@ -1398,8 +1402,8 @@ bool MainWindow::save()
 
 bool MainWindow::saveAs()
 {
-    QString path = QFileDialog::getSaveFileName(this, tr("Save harness"), m_document->filePath(),
-                                                fileFilter());
+    const QString start = m_document->filePath().isEmpty() ? fileFolders::harnessFolder() : m_document->filePath();
+    QString path = QFileDialog::getSaveFileName(this, tr("Save harness"), start, fileFilter());
     if (path.isEmpty())
         return false;
     const QString suffix = QLatin1Char('.') + io::kFileExtension;
@@ -1500,7 +1504,7 @@ void MainWindow::exportPdf(PrintContent content, PdfExportOptions::Only only)
     base.replace(QRegularExpression(QStringLiteral("[\\\\/:*?\"<>|]")), QStringLiteral("_"));
     if (base.trimmed().isEmpty())
         base = QStringLiteral("harness");
-    const QString startDir = m_document->filePath().isEmpty() ? QDir::homePath() : file.absolutePath();
+    const QString startDir = fileFolders::exportFolder(m_document->filePath());
     QString sheetPart;
     if (one) {
         sheetPart = u'-' + currentSheetName(only).toLower();
@@ -1531,6 +1535,7 @@ void MainWindow::exportPdf(PrintContent content, PdfExportOptions::Only only)
         QMessageBox::critical(this, tr("Export failed"), error);
         return;
     }
+    fileFolders::rememberExport(m_document->filePath(), QFileInfo(path).absolutePath());
     statusBar()->showMessage(tr("Exported %n sheet(s) to %1", nullptr, sheets).arg(QDir::toNativeSeparators(path)), 8000);
 }
 
@@ -1578,6 +1583,7 @@ void MainWindow::addRecentFile(const QString &path)
     const QString absolute = QFileInfo(path).absoluteFilePath();
     files.removeAll(absolute);
     files.prepend(absolute);
+    fileFolders::rememberHarness(absolute);
     while (files.size() > kMaxRecentFiles)
         files.removeLast();
     settings.setValue(kRecentFilesKey, files);

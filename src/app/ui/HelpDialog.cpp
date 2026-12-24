@@ -277,7 +277,7 @@ HelpDialog::HelpDialog(const std::vector<ShortcutEntry> &shortcuts, Page start, 
         "swatches, or as tinted rows to read from across the bench (Preferences). Pick the text size "
         "from the Text size list at the top (Ctrl+wheel over a table, or Ctrl+= and Ctrl+-, steps through it). "
         "Print... and Export PDF... on the Cut List tab print the cut list alone (also in the File menu, "
-        "with Print Build Package, Ctrl+P). Before the build package is exported or printed you pick "
+        "with Print Build Package, Ctrl+P; Export Build Package is Ctrl+E). Before the build package is exported or printed you pick "
         "the page size (export) and what it includes: <i>Description</i> (the harness description in "
         "full in the layout sheet's Notes box; tick <i>also in the title block of every sheet</i> for a "
         "one-line Description row in each title block too; untick Description to leave it off the "

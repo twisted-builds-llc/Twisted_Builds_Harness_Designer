@@ -133,7 +133,7 @@ void LayoutScene::placeAccessory(LayoutAccessoryItem *item, std::optional<qreal>
     QPointF tangent;
     const QPointF point = segment->pointAt(u.value_or(accessoryParameter(item->accessory(), segment->segment())),
                                            &tangent);
-    item->setPlacement(point, tangent, segment->lineWidth());
+    item->setPlacement(point, tangent, segment->lineWidth(), segment->captionBelow());
 }
 
 void LayoutScene::placeAccessoriesOn(const QString &segmentId)

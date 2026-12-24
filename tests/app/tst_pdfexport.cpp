@@ -25,6 +25,7 @@
 #include <QTemporaryDir>
 #include <QCheckBox>
 #include <QComboBox>
+#include <QGroupBox>
 #include <QSettings>
 #include <QStandardPaths>
 #include <QLineEdit>
@@ -157,6 +158,110 @@ private slots:
             QFile::remove(out + u"/sheets.pdf"_s); // copy() does not overwrite
             QFile::copy(path, out + u"/sheets.pdf"_s);
         }
+    }
+
+    // #26, hand-worked: rows in order at the one scale that fills the page.
+    void tilesInRows()
+    {
+        // Four 100 x 100 tiles in 220 x 230, 20 apart, 10 for each name. One row: 4s*100 + 60
+        // <= 220 -> s = 0.4. Two rows of two: 200s + 20 <= 220 -> s <= 1 across;
+        // 2 (100s + 10) + 20 <= 230 -> s <= 0.95 down. So two rows at 0.95.
+        const std::vector<QSizeF> four(4, QSizeF(100, 100));
+        const auto tiles = tileInRows(four, QSizeF(220, 230), 20, 10);
+        QCOMPARE(tiles.size(), size_t(4));
+        const auto near = [](const QRectF &r, const QRectF &want) {
+            return std::abs(r.left() - want.left()) < 0.01 && std::abs(r.top() - want.top()) < 0.01
+                   && std::abs(r.width() - want.width()) < 0.01 && std::abs(r.height() - want.height()) < 0.01;
+        };
+        // Rows are 95 + 20 + 95 = 210 wide: centred, they start at 5. Row 2 is at 10 + 95 + 20 + 10.
+        QVERIFY(near(tiles[0], QRectF(5, 10, 95, 95)));
+        QVERIFY(near(tiles[1], QRectF(120, 10, 95, 95)));
+        QVERIFY(near(tiles[2], QRectF(5, 135, 95, 95)));
+        QVERIFY(near(tiles[3], QRectF(120, 135, 95, 95)));
+        // One tile: as large as fits (100 wide in 220, 100 + name in 230 high -> 2.2).
+        QVERIFY(near(tileInRows({QSizeF(100, 100)}, QSizeF(220, 240), 20, 10)[0], QRectF(0, 10, 220, 220)));
+        QVERIFY(tileInRows({}, QSizeF(220, 230), 20, 10).empty());
+        // Ten sheets, the reporter's case: more than one row, none overlapping or off the page.
+        std::vector<QSizeF> ten{{450, 390}, {350, 70}, {330, 190}, {330, 90}};
+        ten.resize(10, QSizeF(210, 60));
+        const auto many = tileInRows(ten, QSizeF(1000, 600), 10, 14);
+        QVERIFY(many.back().top() > many.front().top());
+        for (size_t i = 0; i < many.size(); ++i) {
+            QVERIFY(QRectF(-0.01, 13.99, 1000.02, 586.03).contains(many[i]));
+            for (size_t j = 0; j < i; ++j)
+                QVERIFY(!many[i].intersects(many[j]));
+        }
+        // Side by side in one row they were 1000 / (3 tiles.. = 2720 + 9 gaps) = 0.33 at most.
+        QVERIFY(many[0].width() / 450 > 0.5);
+    }
+
+    // #21: the history is the last sheet, only when there is one and its box is ticked.
+    void revisionHistoryPrintsLast()
+    {
+        HarnessModel model;
+        Harness h = bomSample();
+        model.reset(h);
+        RecordingPrinter none;
+        QCOMPARE(paintSheets(model, none, PrintContent::BuildPackage, PdfExportOptions{}, nullptr), 4);
+        h.info.revisions = {{u"A"_s, u"init"_s, u"MEH"_s, u"2025-03-31"_s},
+                            {u"B"_s, u"Changed a part number to an available part "_s.repeated(6).trimmed(), u"JB"_s, {}}};
+        model.reset(h);
+        PdfExportOptions options;
+        options.bom = true;
+        RecordingPrinter printer;
+        const int sheets = paintSheets(model, printer, PrintContent::BuildPackage, options, nullptr);
+        QCOMPARE(sheets, 6);
+        const QString last = printer.pageText(5);
+        for (const QString &text : {u"Revision History"_s, u"Approved"_s, u"init"_s, u"2025-03-31"_s, u"JB"_s, u"6 of 6"_s})
+            QVERIFY2(last.contains(text), qPrintable(text));
+        // A long description wraps; no word of it is lost.
+        QCOMPARE(printer.pageText(5, u" "_s).count(u"obsolete"_s), 0);
+        QCOMPARE(printer.pageText(5, u" "_s).count(u"available"_s), 6);
+        QVERIFY(!last.contains(u"…"_s));
+        options.revisions = false;
+        RecordingPrinter off;
+        QCOMPARE(paintSheets(model, off, PrintContent::BuildPackage, options, nullptr), 5);
+        // Not for customers or suppliers, and not in a preset saved before there was a box.
+        for (const auto &preset : ExportOptionsDialog::presets())
+            QCOMPARE(preset.choices.value(u"revisions"_s).toBool(), preset.name == u"Full build package"_s);
+        PdfExportOptions old;
+        ExportOptionsDialog::applyChoices({{u"layout"_s, true}}, old);
+        QVERIFY(!old.revisions);
+    }
+
+    // #26: the All Sheets page can be left out; a preset from before the box still has it.
+    void overviewPageIsOptional()
+    {
+        HarnessModel model;
+        Harness h = bomSample();
+        h.schematic.sheets = {SchematicSheet{u"engine"_s, u"Engine"_s, {}}, SchematicSheet{u"dash"_s, u"Dash"_s, {}}};
+        h.schematic.placements[u"lamp"_s] = SchematicPlacement{QPointF(0, 0), false, 0, u"dash"_s, {}};
+        model.reset(h);
+        PdfExportOptions options;
+        options.layout = options.cutList = options.pinouts = false;
+        RecordingPrinter with, without;
+        QCOMPARE(paintSheets(model, with, PrintContent::BuildPackage, options, nullptr), 3);
+        QVERIFY(with.pageText(0).contains(u"All Sheets"_s));
+        QVERIFY(with.pageText(0).contains(u"Engine"_s) && with.pageText(0).contains(u"Dash"_s));
+        options.schematicOverview = false;
+        QCOMPARE(paintSheets(model, without, PrintContent::BuildPackage, options, nullptr), 2);
+        QVERIFY(!without.pageText(0).contains(u"All Sheets"_s));
+
+        QSettings().clear();
+        ExportOptionsDialog dialog(u"Export"_s, QPageSize::Letter, true);
+        QCheckBox *box = nullptr;
+        for (QCheckBox *b : dialog.findChildren<QCheckBox *>())
+            if (b->accessibleName() == u"All Sheets overview page"_s)
+                box = b;
+        QVERIFY(box && box->isChecked());
+        box->setChecked(false);
+        dialog.accept();
+        PdfExportOptions saved;
+        ExportOptionsDialog::applySaved(saved);
+        QVERIFY(!saved.schematicOverview);
+        ExportOptionsDialog::applyChoices({{u"schematic"_s, true}}, saved);
+        QVERIFY(saved.schematicOverview);
+        QSettings().clear();
     }
 
     void longCutListContinues()
@@ -2132,10 +2237,9 @@ private slots:
                 which = label;
         QVERIFY(which);
         for (QCheckBox *box : dialog.findChildren<QCheckBox *>()) {
-            const bool sheetBox = box->text().startsWith(u"&Layout"_s) || box->text().startsWith(u"&Schematic"_s)
-                                  || box->text().startsWith(u"&Cut"_s) || box->text().startsWith(u"P&inouts"_s)
-                                  || box->text().startsWith(u"&Bill"_s)
-                                  || box->accessibleName() == u"Supplied (pre-made) wires"_s; // the cut list's
+            const auto *group = qobject_cast<const QGroupBox *>(box->parentWidget());
+            QVERIFY(group);
+            const bool sheetBox = group->title() == u"Sheets"_s; // which sheets, and what is on them
             QCOMPARE(box->isVisible(), !sheetBox); // share-safe and On the sheets stay
         }
         for (QComboBox *combo : dialog.findChildren<QComboBox *>())

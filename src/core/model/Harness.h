@@ -109,6 +109,24 @@ struct PremadeTag {
     bool operator==(const PremadeTag &) const = default;
 };
 
+// One line of the revision history (#21), e.g. "B, reversed wiring on connector 2, MEH,
+// 2026-03-31". All free text: shops write revisions, approvals and dates their own way.
+struct RevisionEntry {
+    QString revision;
+    QString description;
+    QString approved;
+    QString date;
+
+    bool isEmpty() const
+    {
+        return revision.isEmpty() && description.isEmpty() && approved.isEmpty() && date.isEmpty();
+    }
+    bool operator==(const RevisionEntry &) const = default;
+};
+// The revision after `revision`: "A" -> "B", "Z" -> "AA", "9" -> "10", "Rev C" -> "Rev D",
+// "" -> "A". The letters or digits it ends with are counted up; "" if it ends with neither.
+QString nextRevision(const QString &revision);
+
 struct HarnessInfo {
     QString name;
     QString description;
@@ -124,6 +142,7 @@ struct HarnessInfo {
     PremadeKind premade = PremadeKind::None;
     // #16: its housing's accessories (wedgelock, TPA...) come with it (D12-4).
     PremadeIncludes premadeIncludes; // pigtails: what comes with it (see PremadeIncludes)
+    std::vector<RevisionEntry> revisions; // oldest first; `revision` is what the title block prints
 
     bool operator==(const HarnessInfo &) const = default;
 };

@@ -1621,6 +1621,16 @@ ZipEntries serializeHarness(const Harness &h)
         harness.remove(u"copyrightOwner");
     else
         harness[u"copyrightOwner"] = h.info.copyrightOwner;
+    harness.remove(u"revisions");
+    if (!h.info.revisions.empty()) {
+        QJsonArray revisions;
+        for (const RevisionEntry &e : h.info.revisions)
+            revisions.append(QJsonObject{{u"revision"_s, e.revision},
+                                         {u"description"_s, e.description},
+                                         {u"approved"_s, e.approved},
+                                         {u"date"_s, e.date}});
+        harness[u"revisions"] = revisions;
+    }
     if (h.info.premade == PremadeKind::None)
         harness.remove(u"premade");
     else
@@ -1708,6 +1718,13 @@ std::optional<Harness> deserializeHarness(const ZipEntries &entries, QString *er
         h.info.revision = r.string("revision");
         h.info.author = r.string("author");
         h.info.copyrightOwner = r.string("copyrightOwner");
+        const QJsonArray revisions = r.array("revisions");
+        for (qsizetype i = 0; i < revisions.size(); ++i) {
+            const QString context = indexed(QStringLiteral("harness.revisions"), i);
+            ObjectReader entry(requireObject(revisions[i], context), context);
+            h.info.revisions.push_back({entry.string("revision"), entry.string("description"),
+                                        entry.string("approved"), entry.string("date")});
+        }
         h.info.premade = r.enumValue("premade", kPremadeKinds, PremadeKind::None);
         h.info.premadeIncludes = premadeIncludesFrom(r, "premadeIncludes", "premadeAccessories");
         const QString units = r.string("units");

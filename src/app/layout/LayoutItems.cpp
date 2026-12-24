@@ -785,10 +785,32 @@ QPolygonF LayoutSegmentItem::labelPolygon() const
 {
     // Text frame: x along the line, rotated so the text reads left to right (or bottom to
     // top for a vertical line); the caption sits on the frame's -y side of the line.
+    return captionTransform().map(QPolygonF(captionRect(captionBelow())));
+}
+
+QRectF LayoutSegmentItem::captionRect(bool below) const
+{
     const qreal width = m_lengthWidth + m_detailWidth;
-    const qreal bottom = -(lineWidth() / 2 + kCaptionGap);
-    const QRectF local(-width / 2, bottom - kCaptionHeight, width, kCaptionHeight);
-    return captionTransform().map(QPolygonF(local));
+    const qreal near = lineWidth() / 2 + kCaptionGap;
+    return QRectF(-width / 2, below ? near : -near - kCaptionHeight, width, kCaptionHeight);
+}
+
+bool LayoutSegmentItem::captionBelow() const
+{
+    if (!m_segment.bend)
+        return false;
+    // A curve that rises beside its middle (a "U") runs through a caption above it (#25): the
+    // caption goes on the other side, which the curve bends away from.
+    const QRectF above = captionRect(false);
+    const QTransform toCaption = captionTransform().inverted();
+    const qreal reach = lineWidth() / 2;
+    constexpr int kSteps = 96;
+    for (int i = 0; i <= kSteps; ++i) {
+        const QPointF p = toCaption.map(pointAt(qreal(i) / kSteps));
+        if (above.adjusted(-reach, -reach, reach, reach).contains(p))
+            return true;
+    }
+    return false;
 }
 
 QTransform LayoutSegmentItem::captionTransform() const
@@ -940,9 +962,8 @@ void LayoutSegmentItem::paint(QPainter *painter, const QStyleOptionGraphicsItem 
     // Caption: length, then the detail, along the line.
     painter->save();
     painter->setTransform(captionTransform(), true);
-    const qreal total = m_lengthWidth + m_detailWidth;
-    const qreal bottom = -(width / 2 + kCaptionGap);
-    const QRectF lengthRect(-total / 2, bottom - kCaptionHeight, m_lengthWidth + 1, kCaptionHeight);
+    const QRectF caption = captionRect(captionBelow());
+    const QRectF lengthRect(caption.left(), caption.top(), m_lengthWidth + 1, kCaptionHeight);
     painter->setFont(captionFont(true));
     painter->setPen(noLength ? warning : text);
     painter->drawText(lengthRect, Qt::AlignLeft | Qt::AlignBottom, m_lengthText);
@@ -979,9 +1000,10 @@ void LayoutAccessoryItem::setAccessory(const LayoutAccessory &accessory)
     update();
 }
 
-void LayoutAccessoryItem::setPlacement(const QPointF &point, const QPointF &tangent, qreal lineWidth)
+void LayoutAccessoryItem::setPlacement(const QPointF &point, const QPointF &tangent, qreal lineWidth, bool tagAbove)
 {
     prepareGeometryChange();
+    m_tagAbove = tagAbove;
     setPos(point);
     m_tangent = tangent;
     m_lineWidth = lineWidth;
@@ -1005,6 +1027,8 @@ void LayoutAccessoryItem::layoutTag()
     // Beside the bundle on the side facing down (or right), away from the length caption.
     QPointF normal(-m_tangent.y(), m_tangent.x());
     if (normal.y() < 0 || (std::abs(normal.y()) < 1e-6 && normal.x() < 0))
+        normal = -normal;
+    if (m_tagAbove)
         normal = -normal;
     const QFontMetricsF metrics(captionFont(false));
     const QSizeF size(std::min(metrics.horizontalAdvance(tagText()), 160.0) + 10, kCaptionHeight + 2);

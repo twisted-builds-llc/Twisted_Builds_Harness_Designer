@@ -181,15 +181,18 @@ public:
     QPointF endB() const { return m_b; }
     // True if `scenePos` is within `tolerance` of the bend handle (shown when selected).
     bool isBendHandleAt(const QPointF &scenePos, qreal tolerance) const;
-    // Caption beside the line (above it, or left of a vertical one), rotated along it.
+    // Caption beside the line (above it, or left of a vertical one), rotated along it. On a
+    // curve that would run through it there, it is on the other side (captionBelow()).
     QPolygonF labelPolygon() const;
     QRectF labelRect() const { return labelPolygon().boundingRect(); }
+    bool captionBelow() const;
 
     QRectF boundingRect() const override;
     QPainterPath shape() const override;
     void paint(QPainter *painter, const QStyleOptionGraphicsItem *option, QWidget *widget) override;
 
 private:
+    QRectF captionRect(bool below) const; // in the caption frame
     // Caption frame: origin at the midpoint, x along the line, text upright.
     QTransform captionTransform() const;
     QPainterPath path() const;
@@ -220,7 +223,8 @@ public:
     const LayoutAccessory &accessory() const { return m_accessory; }
     void setAccessory(const LayoutAccessory &accessory);
     // Where it sits: scene point on the segment, unit tangent there, bundle line width.
-    void setPlacement(const QPointF &point, const QPointF &tangent, qreal lineWidth);
+    // `tagAbove`: a label's tag on the other side, where the segment's caption is not.
+    void setPlacement(const QPointF &point, const QPointF &tangent, qreal lineWidth, bool tagAbove = false);
     // The label's text tag, in item coordinates (empty for ties).
     QRectF tagRect() const { return m_tag; }
 
@@ -237,6 +241,7 @@ private:
     LayoutAccessory m_accessory;
     QPointF m_tangent{1, 0};
     qreal m_lineWidth = 4;
+    bool m_tagAbove = false;
     QRectF m_tag;
 };
 

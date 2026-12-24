@@ -8,6 +8,7 @@
 #include "commands/UndoBatch.h"
 #include "ui/Format.h"
 #include "ui/LengthFeedback.h"
+#include "ui/RevisionHistoryDialog.h"
 #include "ui/UnitsCombo.h"
 #include "ui/properties/PanelWidgets.h"
 
@@ -18,6 +19,7 @@
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
+#include <QPushButton>
 #include <QSignalBlocker>
 #include <QVBoxLayout>
 
@@ -61,14 +63,23 @@ HarnessPanel::HarnessPanel(Document *document, QWidget *parent)
     auto *info = new QFormLayout;
     info->addRow(tr("&Name:"), m_name);
     info->addRow(tr("Part nu&mber:"), m_partNumber);
-    info->addRow(tr("&Revision:"), m_revision);
+    m_revisions = new QPushButton(this);
+    m_revisions->setToolTip(tr("What changed in each revision, printed as the last sheet of the build package"));
+    connect(m_revisions, &QPushButton::clicked, this, &HarnessPanel::editRevisions);
+    auto *revisionRow = new QHBoxLayout;
+    revisionRow->addWidget(m_revision, 1);
+    revisionRow->addWidget(m_revisions);
+    info->addRow(tr("&Revision:"), revisionRow);
+    qobject_cast<QLabel *>(info->labelForField(revisionRow))->setBuddy(m_revision);
     info->addRow(tr("Au&thor:"), m_author);
     m_copyrightOwner = new QLineEdit(this);
     m_copyrightOwner->setToolTip(tr("The business that designed this harness, for the copyright notice of shared "
                                     "copies (export options: footer). Empty: the company name in Edit > "
                                     "Preferences > Printing. Saved in the file, so it stays with the design."));
     info->addRow(tr("C&opyright owner:"), m_copyrightOwner);
-    setTabOrder(m_author, m_copyrightOwner); // Tab goes down the form
+    setTabOrder(m_revision, m_revisions); // Tab goes down the form
+    setTabOrder(m_revisions, m_author);
+    setTabOrder(m_author, m_copyrightOwner);
     setTabOrder(m_copyrightOwner, m_units);
     info->addRow(tr("&Units:"), m_units);
     info->addRow(tr("&Description:"), m_description);
@@ -157,6 +168,7 @@ void HarnessPanel::refresh()
     m_name->setText(info.name);
     m_partNumber->setText(info.partNumber);
     m_revision->setText(info.revision);
+    m_revisions->setText(info.revisions.empty() ? tr("&History...") : tr("&History (%1)...").arg(info.revisions.size()));
     m_author->setText(info.author);
     {
         const QSignalBlocker block(m_copyrightOwner);
@@ -193,6 +205,20 @@ void HarnessPanel::commitInfo()
     info.copyrightOwner = m_copyrightOwner->text().trimmed();
     info.units = comboUnits(m_units);
     info.description = m_description->toPlainText();
+    pushInfo(std::move(info));
+}
+
+void HarnessPanel::editRevisions()
+{
+    commitInfo(); // a revision just typed and not yet left
+    RevisionHistoryDialog dialog(m_document->model()->harness().info, this);
+    if (dialog.exec() == QDialog::Accepted)
+        pushInfo(dialog.result());
+}
+
+void HarnessPanel::pushInfo(HarnessInfo info)
+{
+    HarnessModel *model = m_document->model();
     if (info == model->harness().info)
         return;
     // The standard rounding follows the units (1/16 in, 1 mm); one the user chose stays.

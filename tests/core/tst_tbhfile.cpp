@@ -653,6 +653,43 @@ private slots:
         QCOMPARE(loaded->notes[1].canvas, NoteCanvas::Schematic);
     }
 
+    // #21: written only when there is a history, read back in order.
+    void revisionHistoryRoundTrip()
+    {
+        Harness h = sampleHarness();
+        auto harnessJson = [](const Harness &from) {
+            return QJsonDocument::fromJson(io::serializeHarness(from).at(u"harness.json"_s)).object();
+        };
+        QVERIFY(!harnessJson(h).contains(u"revisions"_s));
+        h.info.revisions = {{u"A"_s, u"init"_s, u"MEH"_s, u"2025-03-31"_s},
+                            {u"B"_s, u"reversed wiring on connector 2"_s, {}, u"spring"_s}};
+        const auto loaded = io::deserializeHarness(io::serializeHarness(h), nullptr);
+        QVERIFY(loaded);
+        QCOMPARE(loaded->info, h.info);
+        QVERIFY(!loaded->extra.contains(u"revisions"_s)); // known, not kept as an unknown key
+        Harness cleared = *loaded;
+        cleared.info.revisions.clear();
+        QVERIFY(!harnessJson(cleared).contains(u"revisions"_s));
+        io::ZipEntries broken = io::serializeHarness(h);
+        QJsonObject bad = harnessJson(h);
+        bad[u"revisions"] = QJsonArray{QJsonObject{{u"revision"_s, 3}}};
+        broken[u"harness.json"_s] = QJsonDocument(bad).toJson();
+        QString error;
+        QVERIFY(!io::deserializeHarness(broken, &error));
+        QVERIFY2(error.contains(u"revisions[0]"_s), qPrintable(error));
+    }
+
+    void nextRevisions()
+    {
+        const std::pair<QString, QString> steps[] = {
+            {u""_s, u"A"_s},      {u"A"_s, u"B"_s},         {u"Z"_s, u"AA"_s},  {u"AZ"_s, u"BA"_s},
+            {u"c"_s, u"d"_s},     {u"9"_s, u"10"_s},        {u"1.09"_s, u"1.10"_s},
+            {u"Rev C"_s, u"Rev D"_s}, {u" B "_s, u"C"_s},   {u"A1"_s, u"A2"_s}, {u"draft"_s, u""_s},
+            {u"B-"_s, u""_s}};
+        for (const auto &[from, to] : steps)
+            QCOMPARE(nextRevision(from), to);
+    }
+
     void copyrightOwnerRoundTrip()
     {
         // Phase 9 D: written only when set (files without it are as before), read back.

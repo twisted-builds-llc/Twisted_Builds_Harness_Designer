@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.1.4 (in progress)
+
+### Printing and PDF export
+- **Revision history** ([#21](https://github.com/twisted-builds-llc/Twisted_Builds_Harness_Designer/issues/21)): *History...* beside Revision in the Harness panel lists each
+  revision with its description, approval and date, and can set the title block's revision to the
+  latest. It prints as the last sheet of the build package when there is one.
+- **All Sheets page fills the page** ([#26](https://github.com/twisted-builds-llc/Twisted_Builds_Harness_Designer/issues/26)): a schematic with many sheets prints them in rows, as
+  large as fits, instead of ever smaller in one row. Untick *with an All Sheets overview page* in the
+  export options to leave the page out.
+- **Save dialogs remember the folder** ([#23](https://github.com/twisted-builds-llc/Twisted_Builds_Harness_Designer/issues/23)): exporting a PDF or CSV starts in the folder this
+  harness was last exported to, and opening or saving a harness starts where you last did.
+- **Ctrl+E** exports the build package ([#24](https://github.com/twisted-builds-llc/Twisted_Builds_Harness_Designer/issues/24)).
+
+### Layout
+- **Length text on curved segments** ([#25](https://github.com/twisted-builds-llc/Twisted_Builds_Harness_Designer/issues/25)) moves to the other side of the curve where the
+  curve would run through it.
+
 ## 0.1.3
 
 > **A note from Twisted Builds LLC:** we are releasing v0.1.3 earlier than planned. Our latest
