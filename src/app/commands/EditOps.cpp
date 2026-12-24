@@ -72,6 +72,12 @@ void clearLayoutRefs(HarnessModel *model, const QSet<QString> &refs, QUndoComman
         if (updated != n)
             new UpdateEntityCommand<LayoutNode>(model, updated, {}, parent);
     }
+    // Flag notes stop pointing at them (the note stays).
+    for (const Note &note : model->harness().notes) {
+        Note updated = note;
+        if (std::erase_if(updated.connectorIds, [&](const QString &id) { return refs.contains(id); }) > 0)
+            new UpdateEntityCommand<Note>(model, updated, {}, parent);
+    }
 }
 
 // Cut ends paired with free ends that are going away lose the pairing.

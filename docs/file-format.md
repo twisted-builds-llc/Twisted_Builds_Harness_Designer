@@ -384,6 +384,11 @@ more wires end on it.
   only when `true`; no schema bump): a numbered flag note, drawn as its number in a square at
   `position` with its text listed in the printed Notes box. Numbers are not stored: flag notes
   are numbered 1, 2, ... in the order of this array. Older versions show it as a plain note.
+  `connectorIds` (optional, v0.1.4, flag notes only, written only when not empty; no schema
+  bump): connectors the note points at. The square has a line to the first one placed in the
+  layout and moves with it; each other one gets its own square with the same number at the same
+  distance from it (not stored). v0.1.3 shows an ordinary flag note and keeps the ids; ids of
+  connectors that are gone are dropped on load.
 - `bend` and `notes` (here and in `schematic.json`) were added without a `schemaVersion`
   change: files without them load as before.
 - `accessories` (schema 3): things fitted along the loom and counted in the BOM. `kind`:

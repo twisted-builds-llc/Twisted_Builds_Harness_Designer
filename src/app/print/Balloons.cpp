@@ -220,8 +220,12 @@ Layout layoutTargets(const LayoutScene &scene, const bom::Bom &bom, const QTrans
         if (const LayoutSegmentItem *item = scene.segmentItem(s.id); item && item->isVisible())
             addCaption(toPage.map(item->mapToScene(item->labelPolygon())));
     for (const Note &n : harness.notes) // flag notes' squares, and notes written on the layout
-        if (const NoteItem *item = scene.noteItem(n.id); item && item->isVisible() && !item->isFrame())
-            out.obstacles.push_back(pageBox(item));
+        if (const NoteItem *item = scene.noteItem(n.id); item && item->isVisible() && !item->isFrame()) {
+            for (const QRectF &box : item->boxes())
+                out.obstacles.push_back(toPage.mapRect(item->mapRectToScene(box)));
+            for (const QLineF &line : item->pointerLines())
+                out.lines.push_back(QPolygonF{toPage.map(item->mapToScene(line.p1())), toPage.map(item->mapToScene(line.p2()))});
+        }
     for (const LayoutSegment &s : harness.layoutSegments)
         if (const LayoutSegmentItem *item = scene.segmentItem(s.id); item && item->isVisible()) {
             QPolygonF line;

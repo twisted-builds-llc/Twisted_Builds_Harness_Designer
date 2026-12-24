@@ -421,6 +421,10 @@ struct Note {
     // (where it refers to) with its text listed in the printed Notes box. Numbers come from
     // flagNoteNumbers() (Queries.h).
     bool flag = false;
+    // Flag notes only (#12): connectors the note is about. The square has a line to the first
+    // one placed in the layout and moves with it; each of the others gets a square of its own
+    // with the same number, placed from its connector as the first one is.
+    std::vector<QString> connectorIds;
     QJsonObject extra;
 
     bool operator==(const Note &) const = default;

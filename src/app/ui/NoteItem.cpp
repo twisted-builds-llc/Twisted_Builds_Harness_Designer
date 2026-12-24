@@ -7,6 +7,9 @@
 #include <QPainter>
 #include <QPalette>
 
+#include <algorithm>
+#include <cmath>
+
 namespace tbh::app {
 
 namespace {
@@ -41,7 +44,7 @@ void NoteItem::setNote(const Note &note)
     m_note = note;
     layoutText();
     if (pos() != note.position)
-        setPos(note.position);
+        follow(note.position); // as saved: only dragging snaps
     update();
 }
 
@@ -125,7 +128,55 @@ bool NoteItem::isResizeHandleAt(const QPointF &itemPos) const
     return isFrame() && isSelected() && handleRect(*m_note.frameSize).adjusted(-3, -3, 3, 3).contains(itemPos);
 }
 
+void NoteItem::setPointers(std::vector<Pointer> pointers)
+{
+    if (pointers == m_pointers)
+        return;
+    prepareGeometryChange();
+    m_pointers = std::move(pointers);
+    update();
+}
+
+std::vector<QRectF> NoteItem::boxes() const
+{
+    std::vector<QRectF> boxes{ownRect()};
+    for (const Pointer &p : m_pointers)
+        if (!p.square.isNull())
+            boxes.push_back(p.square);
+    return boxes;
+}
+
+std::vector<QLineF> NoteItem::pointerLines() const
+{
+    std::vector<QLineF> lines;
+    for (const Pointer &p : m_pointers) {
+        const QRectF square = p.square.isNull() ? QRectF(0, 0, kFlagSize, kFlagSize) : p.square;
+        if (square.contains(p.tip))
+            continue; // on the connector itself
+        // From the square's edge, towards its middle.
+        const QLineF full(square.center(), p.tip);
+        const qreal reach = std::max(std::abs(full.dx()), std::abs(full.dy()));
+        lines.emplace_back(full.pointAt(square.width() / 2 / reach), p.tip);
+    }
+    return lines;
+}
+
+void NoteItem::follow(const QPointF &position)
+{
+    m_following = true;
+    setPos(position);
+    m_following = false;
+}
+
 QRectF NoteItem::boundingRect() const
+{
+    QRectF rect = ownRect();
+    for (const Pointer &p : m_pointers)
+        rect |= p.square.adjusted(-2, -2, 2, 2) | QRectF(p.tip - QPointF(6, 6), QSizeF(12, 12));
+    return rect;
+}
+
+QRectF NoteItem::ownRect() const
 {
     if (isFrame())
         return QRectF(QPointF(0, 0), *m_note.frameSize).adjusted(-kHandleSize, -kHandleSize, kHandleSize, kHandleSize);
@@ -138,7 +189,9 @@ QPainterPath NoteItem::shape() const
 {
     QPainterPath path;
     if (!isFrame()) {
-        path.addRect(boundingRect());
+        path.setFillRule(Qt::WindingFill);
+        for (const QRectF &box : boxes())
+            path.addRect(box);
         return path;
     }
     // The edge (a band 10 wide) and the title; the inside is left to the items in it.
@@ -192,10 +245,25 @@ void NoteItem::paint(QPainter *painter, const QStyleOptionGraphicsItem *, QWidge
         }
         painter->setPen(QPen(border, isSelected() ? 1.5 : 1, isSelected() ? Qt::SolidLine : Qt::DashLine));
         painter->setBrush(Qt::NoBrush);
-        painter->drawRoundedRect(boundingRect().adjusted(1, 1, -1, -1), 3, 3);
+        painter->drawRoundedRect(ownRect().adjusted(1, 1, -1, -1), 3, 3);
     }
     if (isFlag()) {
         paintFlagSymbol(painter, QRectF(0, 0, kFlagSize, kFlagSize), m_flagNumber, text, noteFont());
+        for (const Pointer &p : m_pointers)
+            if (!p.square.isNull())
+                paintFlagSymbol(painter, p.square, m_flagNumber, text, noteFont());
+        for (const QLineF &line : pointerLines()) {
+            painter->setPen(QPen(text, 1));
+            painter->drawLine(line);
+            if (line.length() < 1)
+                continue;
+            // Arrow head at the connector.
+            const QPointF along = (line.p2() - line.p1()) / line.length();
+            const QPointF across(-along.y(), along.x());
+            painter->setPen(Qt::NoPen);
+            painter->setBrush(text);
+            painter->drawPolygon(QPolygonF{line.p2(), line.p2() - along * 6 + across * 2.5, line.p2() - along * 6 - across * 2.5});
+        }
         if (m_flagTextShown) {
             QColor dim = text;
             dim.setAlphaF(0.6f); // the text is listed in the printed Notes box, not drawn here
@@ -212,8 +280,10 @@ void NoteItem::paint(QPainter *painter, const QStyleOptionGraphicsItem *, QWidge
 
 QVariant NoteItem::itemChange(GraphicsItemChange change, const QVariant &value)
 {
-    if (change == ItemPositionChange && m_snap)
+    if (change == ItemPositionChange && m_snap && !m_following)
         return m_snap(value.toPointF());
+    if (change == ItemPositionHasChanged && m_moved)
+        m_moved();
     return QGraphicsItem::itemChange(change, value);
 }
 

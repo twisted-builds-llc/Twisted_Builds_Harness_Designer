@@ -63,6 +63,9 @@ public:
 
     // Called by LayoutNodeItem when it moves.
     void nodeMoved(LayoutNodeItem *item);
+    // The node a flag note moves with: that of the first connector it points at that is placed
+    // in the layout (#12). nullptr when it points at none.
+    LayoutNodeItem *nodeNoteFollows(const Note &note) const;
 
     // Recomputes labels and wire counts now; model changes normally do it on the next
     // event loop pass. Used before rendering a scene that is not shown (PDF export).
@@ -79,6 +82,8 @@ private:
     void addNode(const LayoutNode &node);
     void addSegment(const LayoutSegment &segment);
     void addNote(const Note &note);
+    LayoutNodeItem *nodeOfConnector(const QString &connectorId) const;
+    void updatePointers(NoteItem *item);
     void addAccessory(const LayoutAccessory &accessory);
     void placeAccessory(LayoutAccessoryItem *item, std::optional<qreal> u = std::nullopt);
     void placeAccessoriesOn(const QString &segmentId);

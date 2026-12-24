@@ -87,7 +87,52 @@ void LayoutScene::addNote(const Note &note)
     item->setFlagTextShown(m_flagNoteText);
     addItem(item);
     m_notes.insert(note.id, item);
+    item->setMovedCallback([this, item] { updatePointers(item); });
+    updatePointers(item);
     refreshFlagNumbers();
+}
+
+LayoutNodeItem *LayoutScene::nodeOfConnector(const QString &connectorId) const
+{
+    for (LayoutNodeItem *item : std::as_const(m_nodes))
+        if (item->node().type == LayoutNodeType::Connector && item->node().refId == connectorId)
+            return item;
+    return nullptr;
+}
+
+LayoutNodeItem *LayoutScene::nodeNoteFollows(const Note &note) const
+{
+    if (!note.flag)
+        return nullptr;
+    for (const QString &id : note.connectorIds)
+        if (LayoutNodeItem *node = nodeOfConnector(id))
+            return node;
+    return nullptr;
+}
+
+void LayoutScene::updatePointers(NoteItem *item)
+{
+    std::vector<NoteItem::Pointer> pointers;
+    const LayoutNodeItem *first = nodeNoteFollows(item->note());
+    if (first) {
+        const QPointF offset = item->pos() - first->pos();
+        for (const QString &id : item->note().connectorIds) {
+            const LayoutNodeItem *node = nodeOfConnector(id);
+            if (!node || !node->isVisible())
+                continue; // not placed, or hidden with the factory harness
+            NoteItem::Pointer p;
+            if (node != first)
+                p.square = QRectF(node->pos() + offset - item->pos(), QSizeF(NoteItem::kFlagSize, NoteItem::kFlagSize));
+            // The point of the connector's symbol nearest the square.
+            const QPointF from = (p.square.isNull() ? QPointF(0, 0) : p.square.topLeft())
+                                 + QPointF(NoteItem::kFlagSize, NoteItem::kFlagSize) / 2;
+            const QRectF symbol = item->mapRectFromScene(node->mapRectToScene(node->symbolRect()));
+            p.tip = QPointF(std::clamp(from.x(), symbol.left(), symbol.right()),
+                            std::clamp(from.y(), symbol.top(), symbol.bottom()));
+            pointers.push_back(p);
+        }
+    }
+    item->setPointers(std::move(pointers));
 }
 
 void LayoutScene::refreshFlagNumbers()
@@ -201,6 +246,18 @@ void LayoutScene::nodeMoved(LayoutNodeItem *item)
         if (segment->segment().nodeA == item->id() || segment->segment().nodeB == item->id())
             updateSegmentEnds(segment);
     }
+    if (item->node().type != LayoutNodeType::Connector)
+        return;
+    // Flag notes on this connector go along, by as much as it is away from its place in the
+    // model (LayoutView::commitMoves() keeps them there).
+    for (NoteItem *note : std::as_const(m_notes)) {
+        if (note->note().connectorIds.empty())
+            continue;
+        const LayoutNode *node = m_model->find<LayoutNode>(item->id());
+        if (node && nodeNoteFollows(note->note()) == item)
+            note->follow(note->note().position + item->pos() - node->position);
+        updatePointers(note);
+    }
 }
 
 void LayoutScene::onAdded(EntityKind kind, const QString &id)
@@ -234,6 +291,8 @@ void LayoutScene::onChanged(EntityKind kind, const QString &id)
     } else if (kind == EntityKind::Note) {
         if (NoteItem *item = m_notes.value(id))
             item->setNote(*m_model->find<Note>(id));
+        if (NoteItem *item = m_notes.value(id))
+            updatePointers(item);
         refreshFlagNumbers();
         return; // notes do not affect captions
     } else if (kind == EntityKind::LayoutAccessory) {
@@ -474,6 +533,9 @@ void LayoutScene::applyHighlight()
         item->setOpacity((!set || set->layoutSegments.contains(item->accessory().segmentId) ? 1.0 : kDimmed)
                          * (factory ? kFactory : 1.0));
     }
+    // Connectors may have turned, moved or been hidden.
+    for (NoteItem *note : std::as_const(m_notes))
+        updatePointers(note);
 }
 
 void LayoutScene::setLengthChecksShown(bool on)

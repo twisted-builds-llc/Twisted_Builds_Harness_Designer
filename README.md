@@ -14,6 +14,16 @@ no update checks. Your designs never leave your computer.
 Status: v0.1.3 released. See [docs/PROJECT_PLAN.md](docs/PROJECT_PLAN.md) for scope and
 roadmap, and [CHANGELOG.md](CHANGELOG.md) for what changed in each version.
 
+## What's new in 0.1.4 (in progress)
+
+- **BOM balloons** on the printed layout, numbered as the BOM's *Item* column.
+- **Flag notes point at connectors** with a line, and move with them.
+- **Revision history**, **connector views** and **suggested tooling** sheets in the build package.
+- **Page edges** around the layout, so the harness can be shaped to fill the printed page.
+- Exports remember their folder per harness, and **Ctrl+E** exports the build package.
+
+Details are in the [changelog](CHANGELOG.md).
+
 ## What's new in 0.1.3
 
 > **A note from Twisted Builds LLC:** we are releasing v0.1.3 earlier than planned. Our latest

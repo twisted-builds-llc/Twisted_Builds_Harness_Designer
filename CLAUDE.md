@@ -33,11 +33,18 @@ run the `screenshots`/`screenshot` test functions in `tests/app`.
 
 ## Status (keep this current)
 
+- **v0.1.4 in progress on `V0.1.4_work`** (plan and open choices: `docs/V0.1.4_PLAN.md`; changes: `CHANGELOG.md`).
+  Built: #21 revision history (`HarnessInfo::revisions`, `ui/RevisionHistoryDialog`), #22 page edges
+  (`layoutPageInScene()`, `LayoutView::setPageSource`), #23 folder memory (`ui/FileFolders`), #24, #25, #26
+  (`tileInRows`), #27 tools (`PinPart::tools`), #28 connector pictures (`ConnectorPart::viewImage`, `ui/PartImage`,
+  uses Qt SVG), #12 BOM balloons (`print/Balloons`, `Bom::places`) and flag notes pointing at connectors
+  (`Note::connectorIds`, `LayoutScene::updatePointers`). No schema bump. Open: #7 import, waiting for sample files.
+  Not verified: a real printer, CI, Windows/macOS packages with Qt SVG.
 - **v0.1.3 merged to `main` and tagged** (built on branch `v.0.1.3_work`; release notes in `CHANGELOG.md`). Released early by
   Dale's choice (2026-12-23). Plan and decisions are in `docs/V0.1.3_PLAN.md`; standing rules in `docs/REQUIREMENTS.md`
   (R1 works fully offline, R2 no built-in company identity). It has #5 #7 #8 #9 #11 #12 #13 #14 #15 #16 #17 #18, metric
   wire ratings, sheet selection/presets/share-safe copies, portable USB mode and splice coverings. miniz is vendored in
-  `third_party/miniz` (configuring needs no network). BOM balloons are parked on `feature/bom-balloons`.
+  `third_party/miniz` (configuring needs no network).
   CI/releases build with Qt 6.8.3; build against it before committing. Not verified: a real printer, a USB stick on
   another computer.
 

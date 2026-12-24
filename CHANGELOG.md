@@ -26,6 +26,10 @@
 - **Ctrl+E** exports the build package ([#24](https://github.com/twisted-builds-llc/Twisted_Builds_Harness_Designer/issues/24)).
 
 ### Layout
+- **Flag notes point at connectors** ([#12](https://github.com/twisted-builds-llc/Twisted_Builds_Harness_Designer/issues/12)): right-click a flag note > *Point at Connectors...*,
+  or a connector > *Add Flag Note*, and the note's numbered square gets a line to the connector and
+  moves with it, on screen and on paper. With several connectors, each gets a square with the same
+  number.
 - **Page edges** ([#22](https://github.com/twisted-builds-llc/Twisted_Builds_Harness_Designer/issues/22)): *View > Show Page Edges* draws the printed page around the layout,
   with its frame, title block and Notes box, so the harness can be shaped to fill it. It follows the
   page size and options last chosen in Export Build Package. Off by default.

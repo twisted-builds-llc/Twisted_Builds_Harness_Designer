@@ -757,6 +757,32 @@ private slots:
         QVERIFY(loaded->notes[0].extra.isEmpty());
     }
 
+    // #12: the connectors a flag note points at. Written only when it points at any; one that
+    // is gone (deleted by 0.1.3, which keeps the ids as an unknown key) is dropped on load.
+    void flagNotePointersRoundTrip()
+    {
+        Harness h = sampleHarness();
+        auto noteJson = [](const Harness &harness) {
+            return QJsonDocument::fromJson(io::serializeHarness(harness).at(u"layout.json"_s)).object()[u"notes"]
+                .toArray()[0].toObject();
+        };
+        h.notes[0].flag = true;
+        QVERIFY(!noteJson(h).contains(u"connectorIds"_s));
+        const QString id = h.connectors[0].id;
+        h.notes[0].connectorIds = {id};
+        QCOMPARE(noteJson(h)[u"connectorIds"], QJsonValue(QJsonArray{id}));
+        auto loaded = io::deserializeHarness(io::serializeHarness(h), nullptr);
+        QVERIFY(loaded);
+        QCOMPARE(loaded->notes[0], h.notes[0]);
+        h.notes[0].connectorIds = {u"gone"_s, id};
+        QString error;
+        loaded = io::deserializeHarness(io::serializeHarness(h), &error);
+        QVERIFY2(loaded, qPrintable(error));
+        QCOMPARE(loaded->notes[0].connectorIds, std::vector<QString>{id});
+        h.notes[0].flag = false; // a plain note points at nothing
+        QVERIFY(!noteJson(h).contains(u"connectorIds"_s));
+    }
+
     void schematicSymbolsAreWrittenOnlyWhenSet()
     {
         // Sample: ring terminal fe-ring is a ground, cut end fe-cut has no symbol, splice sp1

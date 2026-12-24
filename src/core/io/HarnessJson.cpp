@@ -647,6 +647,12 @@ Note readNote(ObjectReader r, NoteCanvas canvas)
         }
     } else {
         n.flag = r.boolean("flag", false);
+        const QJsonArray connectors = r.array("connectorIds");
+        for (qsizetype i = 0; i < connectors.size(); ++i) {
+            if (!connectors[i].isString())
+                fail(Tr::tr("%1 must be a string.").arg(indexed(r.context() + QStringLiteral(".connectorIds"), i)));
+            n.connectorIds.push_back(connectors[i].toString());
+        }
     }
     n.extra = r.extra();
     return n;
@@ -1120,6 +1126,14 @@ QJsonObject writeNote(const Note &n)
         o[u"flag"] = true;
     else
         o.remove(u"flag");
+    if (n.flag && n.canvas == NoteCanvas::Layout && !n.connectorIds.empty()) {
+        QJsonArray connectors;
+        for (const QString &id : n.connectorIds)
+            connectors.append(id);
+        o[u"connectorIds"] = connectors;
+    } else {
+        o.remove(u"connectorIds");
+    }
     return o;
 }
 
@@ -1840,6 +1854,13 @@ std::optional<Harness> deserializeHarness(const ZipEntries &entries, QString *er
                 h.otherEntries[name] = data;
         }
 
+        // A flag note's connector that is gone: an older version keeps the ids but does not know
+        // to drop them with their connector.
+        QSet<QString> connectorIds;
+        for (const Connector &c : h.connectors)
+            connectorIds.insert(c.id);
+        for (Note &n : h.notes)
+            std::erase_if(n.connectorIds, [&](const QString &id) { return !connectorIds.contains(id); });
         checkIntegrity(h);
         // Progress is not design data: marks of missing wires are dropped, not refused.
         dropStaleCutMarks(h);

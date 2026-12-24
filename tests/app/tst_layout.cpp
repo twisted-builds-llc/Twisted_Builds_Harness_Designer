@@ -237,6 +237,100 @@ private slots:
         }
     }
 
+    // #12: a flag note points at connectors: a line from its square to the first, a square with
+    // the same number at each other one; it moves with the first; deleting one keeps the note.
+    void flagNotesPointAtConnectors()
+    {
+        Document document;
+        SelectionModel selection(document.model());
+        LayoutView view(&document, &selection);
+        view.resize(1000, 700);
+        view.show();
+        Harness h = sample();
+        Note n;
+        n.id = u"n"_s;
+        n.text = u"Boot here"_s;
+        n.position = QPointF(35, -75); // off the grid, from the ECU at (0, 0)
+        n.flag = true;
+        h.notes = {n};
+        document.model()->reset(h);
+        QTest::qWait(1);
+        HarnessModel *model = document.model();
+        QUndoStack *stack = document.undoStack();
+        LayoutScene *scene = view.layoutScene();
+        NoteItem *item = scene->noteItem(u"n"_s);
+        QVERIFY(item->pointers().empty());
+
+        // The lamp is not in the layout: nothing to point at. The ECU: a line that ends on it.
+        view.setNoteConnectors(u"n"_s, {u"lamp"_s});
+        QVERIFY(item->pointers().empty());
+        view.setNoteConnectors(u"n"_s, {u"lamp"_s, u"ecu"_s, u"sensor"_s});
+        QCOMPARE(item->pointers().size(), size_t(2));
+        QVERIFY(item->pointers()[0].square.isNull());
+        auto onSymbol = [&](const QString &nodeId, const QPointF &tip) {
+            const LayoutNodeItem *node = scene->nodeItem(nodeId);
+            return node->mapRectToScene(node->symbolRect()).adjusted(-0.01, -0.01, 0.01, 0.01).contains(item->mapToScene(tip));
+        };
+        QVERIFY(onSymbol(u"n1"_s, item->pointers()[0].tip));
+        QVERIFY(onSymbol(u"n3"_s, item->pointers()[1].tip));
+        // The sensor at (600, 0): its square at (600 + 35, -75), in the item 600 to the right.
+        QCOMPARE(item->pointers()[1].square, QRectF(600, 0, NoteItem::kFlagSize, NoteItem::kFlagSize));
+        QCOMPARE(item->pointerLines().size(), size_t(2));
+
+        // Moving the ECU (100, 40) takes the square along, in one undo step; the sensor's square
+        // stays as far from the sensor.
+        const int before = stack->index();
+        Selection s;
+        s.layoutNodes.insert(u"n1"_s);
+        selection.setSelection(s);
+        view.resetTransform();
+        view.centerOn(100, 0);
+        const QPoint from = view.mapFromScene(scene->nodeItem(u"n1"_s)->symbolRect().center());
+        QTest::mousePress(view.viewport(), Qt::LeftButton, {}, from);
+        QTest::mouseMove(view.viewport(), from + QPoint(50, 20));
+        QTest::mouseMove(view.viewport(), from + QPoint(100, 40));
+        QCOMPARE(item->pos(), QPointF(135, -35)); // goes along during the drag
+        QTest::mouseRelease(view.viewport(), Qt::LeftButton, {}, from + QPoint(100, 40));
+        QCOMPARE(stack->index(), before + 1);
+        QCOMPARE(model->find<LayoutNode>(u"n1"_s)->position, QPointF(100, 40));
+        QCOMPARE(model->find<Note>(u"n"_s)->position, QPointF(135, -35));
+        QCOMPARE(item->pos(), QPointF(135, -35));
+        QCOMPARE(item->mapToScene(item->pointers()[1].square.topLeft()), QPointF(635, -75));
+        stack->undo();
+        QCOMPARE(model->find<Note>(u"n"_s)->position, QPointF(35, -75));
+        QCOMPARE(item->pos(), QPointF(35, -75));
+        QVERIFY(onSymbol(u"n1"_s, item->pointers()[0].tip));
+        if (const QString out = qEnvironmentVariable("TBH_SCREENSHOT_DIR"); !out.isEmpty()) {
+            selection.setSelection({});
+            view.fitInView(scene->itemsBoundingRect(), Qt::KeepAspectRatio);
+            QTest::qWait(20);
+            view.grab().save(out + u"/flag-notes-pointing.png"_s);
+        }
+
+        // Deleting the ECU: the note stays and points at the sensor, its own square there.
+        stack->push(removeItems(model, {u"ecu"_s}, {}, {}, {}).release());
+        QCOMPARE(model->find<Note>(u"n"_s)->connectorIds, (std::vector<QString>{u"lamp"_s, u"sensor"_s}));
+        QTRY_COMPARE(item->pointers().size(), size_t(1));
+        QVERIFY(io::deserializeHarness(io::serializeHarness(model->harness()), nullptr));
+        stack->undo();
+        QCOMPARE(model->find<Note>(u"n"_s)->connectorIds, (std::vector<QString>{u"lamp"_s, u"ecu"_s, u"sensor"_s}));
+        QTRY_COMPARE(item->pointers().size(), size_t(2));
+
+        // A plain note points at nothing; undo brings the connectors back.
+        view.setNoteFlag(u"n"_s, false);
+        QVERIFY(item->pointers().empty() && model->find<Note>(u"n"_s)->connectorIds.empty());
+        stack->undo();
+        QCOMPARE(item->pointers().size(), size_t(2));
+
+        // The menus offer it.
+        view.centerOn(scene->nodeItem(u"n1"_s));
+        const QStringList onConnector =
+            canvastest::contextMenuAt(view, view.mapFromScene(scene->nodeItem(u"n1"_s)->pos() + QPointF(0, 0)), {});
+        QVERIFY2(onConnector.contains(u"Add Flag Note"_s), qPrintable(onConnector.join(u", "_s)));
+        const QStringList onNote = canvastest::contextMenuAt(view, view.mapFromScene(item->pos() + QPointF(8, 8)), {});
+        QVERIFY2(onNote.contains(u"Point at Connectors..."_s), qPrintable(onNote.join(u", "_s)));
+    }
+
     // A left-click in blank layout clears the whole shared selection, including the
     // schematic's items; right-clicking blank layout offers Add Note at that point.
     void blankClickAndRightClickNote()

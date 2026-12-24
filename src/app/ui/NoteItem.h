@@ -6,6 +6,7 @@
 #include <QGraphicsItem>
 
 #include <functional>
+#include <vector>
 
 namespace tbh::app {
 
@@ -43,6 +44,23 @@ public:
     // place that draws it (canvas, printed layout and Notes box), so the symbol can change here.
     static void paintFlagSymbol(QPainter *painter, const QRectF &box, int number, const QColor &color,
                                 const QFont &font);
+    // Flag notes that point at connectors (#12): where each line ends (item coordinates). The
+    // first starts at the note's own square; every other one at a square of its own.
+    struct Pointer
+    {
+        QRectF square; // null for the note's own square
+        QPointF tip;
+        bool operator==(const Pointer &) const = default;
+    };
+    void setPointers(std::vector<Pointer> pointers);
+    const std::vector<Pointer> &pointers() const { return m_pointers; }
+    // The squares (and the text shown), and the lines, in item coordinates.
+    std::vector<QRectF> boxes() const;
+    std::vector<QLineF> pointerLines() const;
+    // Called when the item was moved, e.g. dragged.
+    void setMovedCallback(std::function<void()> moved) { m_moved = std::move(moved); }
+    // Moves without snapping to the grid: along with its connector.
+    void follow(const QPointF &position);
     // Outline only: its box in scene coordinates.
     QRectF frameSceneRect() const;
     // Outline only: shows a new size while the handle is dragged (the model is not changed).
@@ -66,6 +84,10 @@ private:
     bool m_hovered = false;
     int m_flagNumber = 0;
     bool m_flagTextShown = true;
+    std::vector<Pointer> m_pointers;
+    std::function<void()> m_moved;
+    bool m_following = false;
+    QRectF ownRect() const; // the note itself, without pointers
     void layoutText();
 };
 
