@@ -37,6 +37,10 @@ struct PdfExportOptions
     QString companyText;
     // Bill of materials sheets after the pinouts (the BOM tab's tables except the cut list).
     bool bom = false;
+    // BOM balloons (Phase 10 item 2): an Item column first in the printed BOM (numbers as
+    // bom::itemNumbers()) and, on the layout sheets, numbered balloons at the parts. Off by
+    // default, so the printout is as before.
+    bool balloons = false;
     // Which sheets the build package has (Phase 9 A; each on by default, so the package is
     // as before). Left out, a sheet is simply not printed and "Sheet N of M" counts only the
     // sheets printed. The layout sheets carry the Notes box. The cut list alone

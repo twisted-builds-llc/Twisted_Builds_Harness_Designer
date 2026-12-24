@@ -88,6 +88,8 @@ public:
     int facing() const { return m_facing; }
     // Name label, in item coordinates.
     QRectF labelRect() const;
+    // The drawn symbol without the label (icon, splice dot and covering, branch boot).
+    QRectF symbolRect() const;
     // Name of what the node stands for; empty for branch points.
     QString label() const { return displayLabel(); }
 
@@ -186,6 +188,8 @@ public:
     QPolygonF labelPolygon() const;
     QRectF labelRect() const { return labelPolygon().boundingRect(); }
     bool captionBelow() const;
+    // The drawn line (straight or curved), in item coordinates.
+    QPainterPath path() const;
 
     QRectF boundingRect() const override;
     QPainterPath shape() const override;
@@ -195,7 +199,6 @@ private:
     QRectF captionRect(bool below) const; // in the caption frame
     // Caption frame: origin at the midpoint, x along the line, text upright.
     QTransform captionTransform() const;
-    QPainterPath path() const;
     // Points along the segment with unit normals, for drawing parallel stripes.
     std::vector<std::pair<QPointF, QPointF>> samples() const;
 

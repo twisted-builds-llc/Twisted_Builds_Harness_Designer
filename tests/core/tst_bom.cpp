@@ -802,6 +802,150 @@ private slots:
         QVERIFY(buildBom(h, bomLibrary()).cables.empty());
     }
 
+    // BOM balloons (Phase 10 item 2): item numbers follow the printed BOM's rows straight
+    // through Parts, Wires, Cables, Sleeving, Extras (D10-2-2); places on the layout are the
+    // connectors, splices, free-end terminals, accessories, cables and sleeve runs (D10-2-1),
+    // one per place (D10-2-4).
+    void itemNumbersAndPlaces()
+    {
+        Bom bom = buildBom(bomSample(), bomLibrary());
+        // Parts (category, then part number, "(no part number)" last):
+        //  1 ECU-PN  2 connector without part number (SENSOR, LAMP)  3 RING-6  4 T-1  5 T-2
+        //  6 terminal without part number  7 S-1  8 PLUG-1  9 SPL-1
+        // Wires: 10 RED, 11 BLK. Cables: none. Sleeving: 12 PET, 13 shrink, 14 unknown.
+        // Extras: 15 TAPE.
+        QCOMPARE(bom.parts.size(), size_t(9));
+        ItemNumbers numbers = itemNumbers(bom);
+        QCOMPARE(numbers.parts, (std::vector<int>{1, 2, 3, 4, 5, 6, 7, 8, 9}));
+        QCOMPARE(numbers.wires, (std::vector<int>{10, 11}));
+        QCOMPARE(numbers.cables, std::vector<int>{});
+        QCOMPARE(numbers.sleeving, (std::vector<int>{12, 13, 14}));
+        QCOMPARE(numbers.extras, std::vector<int>{15});
+
+        auto placesText = [](const Bom &b, const ItemNumbers &n) {
+            QStringList out;
+            for (const ItemPlace &p : b.places)
+                out << u"%1 %2=%3"_s.arg(int(p.kind)).arg(p.kind == ItemPlace::Kind::Sleeving ? p.segmentIds.join(u'+') : p.id)
+                           .arg(itemNumber(n, p));
+            out.sort();
+            return out;
+        };
+        using K = ItemPlace::Kind;
+        auto place = [](K kind, const QString &what, int item) { return u"%1 %2=%3"_s.arg(int(kind)).arg(what).arg(item); };
+        // ECU 1; SENSOR and LAMP share line 2 (one balloon each); the ring terminal 3; the
+        // splice 9; PET in two pieces (seg1, seg2 meet at a 3-way branch), shrink, unknown.
+        // No terminals, seals or the cavity plug: they are inside connectors.
+        QStringList expected{place(K::Connector, u"ecu"_s, 1),   place(K::Connector, u"sensor"_s, 2),
+                             place(K::Connector, u"lamp"_s, 2),  place(K::FreeEnd, u"fl"_s, 3),
+                             place(K::Splice, u"sp"_s, 9),       place(K::Sleeving, u"seg1"_s, 12),
+                             place(K::Sleeving, u"seg2"_s, 12),  place(K::Sleeving, u"seg3"_s, 13),
+                             place(K::Sleeving, u"seg4"_s, 14)};
+        expected.sort();
+        QCOMPARE(placesText(bom, numbers), expected);
+        // A sleeving place's id is its run's first segment.
+        for (const ItemPlace &p : bom.places)
+            if (p.kind == K::Sleeving)
+                QCOMPARE(p.id, p.segmentIds.front());
+
+        // Shrink on seg3 and seg4 (through the splice, only two segments meet: one piece),
+        // two labels of one part, a tie and a bought cable.
+        Harness h = bomSample();
+        h.layoutSegments[3].sleevingId = u"hs"_s;
+        for (const auto &[id, kind, pn] : {std::tuple{u"a1"_s, AccessoryKind::Label, u"LBL-1"_s},
+                                           std::tuple{u"a2"_s, AccessoryKind::Label, u"LBL-1"_s},
+                                           std::tuple{u"a3"_s, AccessoryKind::Tie, u"TIE-1"_s}}) {
+            LayoutAccessory a;
+            a.id = id;
+            a.kind = kind;
+            a.segmentId = u"seg2"_s;
+            a.partNumber = pn;
+            h.accessories.push_back(a);
+        }
+        Cable cb = cable(u"cb"_s, u"CAN"_s, {u"w1"_s, u"w2"_s});
+        cb.source = CableSource::Bought;
+        cb.partNumber = u"CBL-2"_s;
+        h.cables = {cb};
+        ProtectionLayer layer; // a second layer of shrink on seg1: its own piece and balloon
+        layer.sleevingId = u"hs"_s;
+        h.layoutSegments[0].protectionLayers = {layer};
+        bom = buildBom(h, bomLibrary());
+        numbers = itemNumbers(bom);
+        // Parts 1-9 as before, 10 LBL-1, 11 TIE-1; wires: 12 BLK (RED is in the cable);
+        // cables: 13 CBL-2; sleeving: 14 PET, 15 shrink (one line, now 2 pieces: seg3+seg4 and
+        // no other); extras 16.
+        QCOMPARE(numbers.parts.back(), 11);
+        QCOMPARE(numbers.wires, std::vector<int>{12});
+        QCOMPARE(numbers.cables, std::vector<int>{13});
+        QCOMPARE(numbers.sleeving, (std::vector<int>{14, 15}));
+        QCOMPARE(numbers.extras, std::vector<int>{16});
+        const QStringList places = placesText(bom, numbers);
+        QVERIFY2(places.contains(place(K::Accessory, u"a1"_s, 10)), qPrintable(places.join(u", "_s)));
+        QVERIFY(places.contains(place(K::Accessory, u"a2"_s, 10)));
+        QVERIFY(places.contains(place(K::Accessory, u"a3"_s, 11)));
+        QVERIFY(places.contains(place(K::Cable, u"cb"_s, 13)));
+        QVERIFY(places.contains(place(K::Sleeving, u"seg3+seg4"_s, 15))); // one run, one balloon
+        QVERIFY(!places.contains(place(K::Sleeving, u"seg4"_s, 15)));
+        QVERIFY(places.contains(place(K::Sleeving, u"seg1"_s, 14))); // the PET
+        QVERIFY(places.contains(place(K::Sleeving, u"seg1"_s, 15))); // the extra shrink layer
+
+        // Not counted, no balloon: with every wire a factory wire, the splice, the ring
+        // terminal and the cable already exist (connectors still count).
+        for (Wire &w : h.wires)
+            w.factory = true;
+        const Bom factory = buildBom(h, bomLibrary());
+        QVERIFY(findPart(factory, PartCategory::Splice, u"SPL-1"_s) == nullptr);
+        for (const ItemPlace &p : factory.places)
+            QVERIFY2(p.kind != K::Splice && p.kind != K::FreeEnd && p.kind != K::Cable, qPrintable(p.id));
+        QVERIFY(std::any_of(factory.places.begin(), factory.places.end(),
+                            [](const ItemPlace &p) { return p.kind == ItemPlace::Kind::Connector; }));
+    }
+
+    // #12: what 0.1.3 added gets balloons too: pre-made parts (a pigtail at its connector, a
+    // patch cord on its wire) and splice coverings.
+    void placesOfPremadePartsAndCoverings()
+    {
+        using K = ItemPlace::Kind;
+        Harness h = bomSample();
+        auto items = [&](K kind, const QString &id) {
+            const Bom bom = buildBom(h, bomLibrary());
+            const ItemNumbers numbers = itemNumbers(bom);
+            QList<int> out;
+            for (const ItemPlace &p : bom.places)
+                if (p.kind == kind && p.id == id)
+                    out << itemNumber(numbers, p);
+            std::sort(out.begin(), out.end());
+            return out;
+        };
+        // SENSOR is a pigtail that comes with its housing. Parts: 1 PT-1, 2 ECU-PN, 3 the
+        // connector without part number (LAMP): SENSOR's balloon is 1 alone.
+        Connector &sensor = *std::ranges::find(h.connectors, u"sensor"_s, &Connector::id);
+        sensor.premade = PremadeTag{u"PT-1"_s, u"i1"_s};
+        QCOMPARE(items(K::Connector, u"sensor"_s), (QList<int>{1}));
+        QCOMPARE(items(K::Connector, u"ecu"_s), (QList<int>{2}));
+        QCOMPARE(items(K::Connector, u"lamp"_s), (QList<int>{3}));
+        // Without the housing: that is bought too, so both.
+        sensor.premade.includes.housing = false;
+        QCOMPARE(items(K::Connector, u"sensor"_s), (QList<int>{1, 3}));
+        // A patch cord of two wires: one balloon, on the first. PC-1 sorts before PT-1.
+        for (const QString &id : {u"w1"_s, u"w2"_s})
+            std::ranges::find(h.wires, id, &Wire::id)->premade = PremadeTag{u"PC-1"_s, u"i2"_s};
+        QCOMPARE(items(K::PremadeWire, u"w1"_s), (QList<int>{1}));
+        QCOMPARE(items(K::PremadeWire, u"w2"_s), QList<int>{});
+        QCOMPARE(items(K::Connector, u"sensor"_s), (QList<int>{2, 4}));
+        // The splice's covering has its own balloon, on the sleeving line of its part.
+        QCOMPARE(items(K::SpliceCovering, u"sp"_s), QList<int>{});
+        h.splices[0].covering = SpliceCovering{SpliceCoveringKind::HeatShrink, u"hs"_s, {}, 25.4, ShrinkPick::Either};
+        const Bom bom = buildBom(h, bomLibrary());
+        const auto line = std::ranges::find(bom.sleeving, u"hs"_s, &SleevingLine::sleevingId);
+        QVERIFY(line != bom.sleeving.end());
+        QCOMPARE(items(K::SpliceCovering, u"sp"_s),
+                 (QList<int>{itemNumbers(bom).sleeving[size_t(line - bom.sleeving.begin())]}));
+        // Only factory wires on it: covered already, no balloon.
+        for (Wire &w : h.wires)
+            w.factory = true;
+        QCOMPARE(items(K::SpliceCovering, u"sp"_s), QList<int>{});
+    }
+
     void flagged()
     {
         // BLK group without length, connector and terminal lines without P/N, unknown sleeving.
@@ -863,3 +1007,6 @@ private slots:
 
 QTEST_GUILESS_MAIN(TestBom)
 #include "tst_bom.moc"
+
+#include <algorithm>
+#include <ranges>

@@ -4,6 +4,8 @@
 #include "model/HarnessModel.h"
 #include "io/TbhFile.h"
 #include "print/PdfExport.h"
+#include "print/Balloons.h"
+#include "layout/LayoutScene.h"
 #include "bom/Bom.h"
 #include "bom/BomCsv.h"
 #include "Preferences.h"
@@ -202,6 +204,124 @@ private slots:
         }
         // Side by side in one row they were 1000 / (3 tiles.. = 2720 + 9 gaps) = 0.33 at most.
         QVERIFY(many[0].width() / 450 > 0.5);
+    }
+
+    // BOM balloons step 2: the Item column (numbers as bom::itemNumbers(), worked out by hand
+    // in tst_bom: ECU-PN 1, ... SPL-1 9, wires 10-11, sleeving 12-14, TAPE 15), the check box
+    // on the BOM's row, remembered and carried by presets. Off: the BOM is as before.
+    void bomItemColumn()
+    {
+        QSettings().clear();
+        HarnessModel model;
+        model.reset(bomSample());
+        auto bomPage = [&](bool balloons) {
+            PdfExportOptions options;
+            options.bom = true;
+            options.balloons = balloons;
+            RecordingPrinter printer;
+            const int count = paintSheets(model, printer, PrintContent::BuildPackage, options, nullptr);
+            return printer.pageText(size_t(count - 1)).split(u'\n');
+        };
+        const QStringList plain = bomPage(false);
+        QVERIFY(plain.contains(u"Bill of Materials"_s));
+        QVERIFY(!plain.contains(u"Item"_s));
+        const QStringList items = bomPage(true);
+        QCOMPARE(items.count(u"Item"_s), 4); // the header of Parts, Wires, Sleeving, Other items
+        // Each row starts with its number: drawn left to right, the number comes first.
+        auto rowStartingWith = [&](const QString &number, const QString &next) {
+            for (qsizetype i = 0; i + 1 < items.size(); ++i)
+                if (items[i] == number && items[i + 1] == next)
+                    return true;
+            return false;
+        };
+        QVERIFY(rowStartingWith(u"1"_s, u"Connector"_s));        // ECU-PN
+        QVERIFY(rowStartingWith(u"9"_s, u"Splice"_s));           // SPL-1
+        QVERIFY(rowStartingWith(u"10"_s, u"RED"_s));             // first wire line
+        QVERIFY(rowStartingWith(u"12"_s, u"pet-6"_s));           // first sleeving line (no library here: its id)
+        QVERIFY(rowStartingWith(u"15"_s, u"TAPE"_s));            // the extra item
+        QCOMPARE(items.indexOf(u"ECU-PN"_s) - items.indexOf(u"1"_s), 2); // 1, Connector, ECU-PN
+        // Everything else on the page is unchanged: the same text less the Item cells.
+        QStringList stripped = items;
+        stripped.removeAll(u"Item"_s);
+        for (int n = 1; n <= 15; ++n)
+            stripped.removeOne(QString::number(n)); // first match: the Item cell comes first in its row
+        QCOMPARE(stripped, plain);
+
+        // The dialog: on the BOM's row, only with the BOM.
+        QSettings().setValue(u"export/bom"_s, false);
+        ExportOptionsDialog dialog(u"Export"_s, QPageSize::Letter, true);
+        QCheckBox *bom = nullptr, *balloons = nullptr;
+        for (QCheckBox *box : dialog.findChildren<QCheckBox *>()) {
+            if (box->text().startsWith(u"&Bill"_s))
+                bom = box;
+            if (box->text().startsWith(u"with item ball"_s))
+                balloons = box;
+        }
+        QVERIFY(bom && balloons);
+        QVERIFY(!balloons->isChecked()); // off by default
+        QVERIFY(!balloons->isEnabled());
+        bom->setChecked(true);
+        QVERIFY(balloons->isEnabled());
+        balloons->setChecked(true);
+        PdfExportOptions chosen;
+        dialog.applyTo(chosen);
+        QVERIFY(chosen.balloons);
+        dialog.accept();
+        PdfExportOptions again;
+        ExportOptionsDialog::applySaved(again);
+        QVERIFY(again.balloons);
+        // Presets carry it; the built-in ones leave it off.
+        QCOMPARE(ExportOptionsDialog::choicesOf(chosen).value(u"balloons"_s).toBool(), true);
+        for (const auto &preset : ExportOptionsDialog::presets())
+            if (preset.builtIn)
+                QCOMPARE(preset.choices.value(u"balloons"_s).toBool(), false);
+        PdfExportOptions fromPreset;
+        ExportOptionsDialog::applyChoices({{u"balloons"_s, true}}, fromPreset);
+        QVERIFY(fromPreset.balloons);
+        QSettings().clear();
+    }
+
+    // #12: a crowded layout, the S10 example (about 70 balloons), with the wires as stripes and
+    // as single lines: every balloon on the page, clear of the connector boxes, labels, captions
+    // and the other balloons.
+    void bomBalloonsOnACrowdedLayout()
+    {
+        QString error;
+        const auto s10 = io::readTbhFile(QStringLiteral(TBH_EXAMPLES_DIR "/S10_harness_design.tbh"), &error);
+        QVERIFY2(s10, qPrintable(error));
+        HarnessModel model;
+        model.reset(*s10);
+        SelectionModel selection(&model);
+        LayoutScene scene(&model, &selection);
+        for (bool singleLine : {false, true}) {
+            scene.setSingleLineWires(singleLine);
+            scene.refreshCaptions();
+            const QRectF items = scene.itemsBoundingRect();
+            // The drawing area of a Letter sheet, about 10 x 6 in.
+            const QRectF area(0, 0, 12000, 7200);
+            const QTransform toPage = balloons::renderTransform(items, area);
+            const bom::Bom built = bom::buildBom(model.harness(), model.library());
+            const balloons::Layout found = balloons::layoutTargets(scene, built, toPage);
+            QVERIFY(found.targets.size() > 40);
+            // Splices of one part at one point share a balloon.
+            for (size_t i = 0; i < found.targets.size(); ++i)
+                for (size_t j = i + 1; j < found.targets.size(); ++j)
+                    QVERIFY(found.targets[i].number != found.targets[j].number || found.targets[i].box != found.targets[j].box);
+            const std::vector<balloons::Balloon> placed =
+                balloons::placeBalloons(found.targets, found.obstacles, area, balloons::kRadius, found.lines);
+            QCOMPARE(placed.size(), found.targets.size());
+            const qreal r = balloons::kRadius;
+            for (size_t i = 0; i < placed.size(); ++i) {
+                const QPointF c = placed[i].center;
+                QVERIFY(area.contains(QRectF(c.x() - r, c.y() - r, 2 * r, 2 * r)));
+                for (const QRectF &o : found.obstacles) {
+                    const QPointF nearest(std::clamp(c.x(), o.left(), o.right()), std::clamp(c.y(), o.top(), o.bottom()));
+                    QVERIFY(QLineF(c, nearest).length() >= r);
+                }
+                for (size_t j = i + 1; j < placed.size(); ++j)
+                    QVERIFY(QLineF(c, placed[j].center).length() >= 2 * r);
+            }
+        }
     }
 
     // #22: the printed page as it lies over the layout drawing.
@@ -2004,6 +2124,100 @@ private slots:
         QVERIFY2(!bom.contains(u'\u2026'), qPrintable(bom));
         for (const QString &place : std::as_const(places))
             QVERIFY2(bom.contains(place + u" :"_s), qPrintable(place));
+    }
+
+    // BOM balloons step 3: numbered balloons at the parts on the layout sheet, only with the
+    // BOM; numbers as the BOM's Item column; placed clear of each other and of the drawing.
+    void bomBalloonsOnTheLayout()
+    {
+        using balloons::Balloon;
+        using balloons::Target;
+        // Placement (D10-2-5): three targets close together and an obstacle up-right of the
+        // first: every circle clear of the others, of the targets and of the obstacle, inside
+        // the bounds, its leader ending on its target's edge.
+        const qreal r = balloons::kRadius;
+        const std::vector<Target> targets{{1, QRectF(1000, 1000, 400, 200)},
+                                          {2, QRectF(1450, 1000, 400, 200)},
+                                          {3, QRectF(1200, 1250, 0, 0)}}; // a spot on a segment
+        const std::vector<QRectF> obstacles{QRectF(1400, 600, 300, 300)};
+        const QRectF bounds(0, 0, 4000, 3000);
+        const std::vector<Balloon> placed = balloons::placeBalloons(targets, obstacles, bounds);
+        QCOMPARE(placed.size(), size_t(3));
+        auto circle = [r](const Balloon &b) { return QRectF(b.center - QPointF(r, r), QSizeF(2 * r, 2 * r)); };
+        for (size_t i = 0; i < placed.size(); ++i) {
+            QCOMPARE(placed[i].number, targets[i].number);
+            QVERIFY(bounds.contains(circle(placed[i])));
+            QVERIFY(!circle(placed[i]).intersects(obstacles[0]));
+            for (const Target &t : targets)
+                QVERIFY(!circle(placed[i]).intersects(t.box) || t.box.isEmpty());
+            for (size_t j = i + 1; j < placed.size(); ++j)
+                QVERIFY(!circle(placed[i]).intersects(circle(placed[j])));
+            const QRectF box = targets[i].box.adjusted(-0.01, -0.01, 0.01, 0.01);
+            QVERIFY(box.contains(placed[i].anchor)); // on (the edge of) its target
+        }
+        // Nothing in the way: up-right of the item.
+        const auto alone = balloons::placeBalloons({{7, QRectF(1000, 1000, 400, 200)}}, {}, bounds);
+        QVERIFY(alone[0].center.x() > 1400 && alone[0].center.y() < 1000);
+
+        // On the printed layout: the balloons' numbers are the only new text, and they are
+        // the BOM items of the things placed in bomSample's layout: ECU 1, SENSOR 2 (LAMP is
+        // not placed: none), the ring terminal 3, the splice 9, PET 12 on seg1 and 12 on
+        // seg2, shrink 13, the unknown sleeving 14 (tst_bom itemNumbersAndPlaces).
+        HarnessModel model;
+        model.reset(bomSample());
+        auto layoutPage = [&](bool bom, bool withBalloons) {
+            PdfExportOptions options;
+            options.bom = bom;
+            options.balloons = withBalloons;
+            RecordingPrinter printer;
+            paintSheets(model, printer, PrintContent::BuildPackage, options, nullptr);
+            return printer.pageText(0).split(u'\n');
+        };
+        const QStringList plain = layoutPage(true, false);
+        QStringList added = layoutPage(true, true);
+        for (const QString &t : plain)
+            QVERIFY2(added.removeOne(t), qPrintable(t));
+        added.sort();
+        // All of bomSample's nodes sit at one point, so the two 12s share a balloon.
+        QStringList expected{u"1"_s, u"12"_s, u"13"_s, u"14"_s, u"2"_s, u"3"_s, u"9"_s};
+        QCOMPARE(added, expected);
+        // Only with the BOM: ticked without it, nothing changes.
+        QCOMPARE(layoutPage(false, true), layoutPage(false, false));
+
+        // On the real scene: every balloon clear of the drawing's boxes and of each other.
+        // bomSample's nodes all sit at one point: placed as in its sketch (SampleHarness.h).
+        Harness spread = bomSample();
+        const std::map<QString, QPointF> at{{u"n1"_s, {0, 0}},     {u"n2"_s, {300, 0}},  {u"n3"_s, {750, 0}},
+                                            {u"n4"_s, {300, 150}}, {u"n5"_s, {300, 300}}};
+        for (LayoutNode &n : spread.layoutNodes)
+            n.position = at.at(n.id);
+        model.reset(spread);
+        SelectionModel selection(&model);
+        LayoutScene scene(&model, &selection);
+        const QRectF items = scene.itemsBoundingRect();
+        const QRectF area(0, 0, 12000, 8000);
+        const QTransform toPage = balloons::renderTransform(items, area);
+        const bom::Bom built = bom::buildBom(model.harness(), model.library());
+        const balloons::Layout found = balloons::layoutTargets(scene, built, toPage);
+        QCOMPARE(found.targets.size(), size_t(8));
+        const std::vector<Balloon> onLayout = balloons::placeBalloons(found.targets, found.obstacles, area);
+        for (size_t i = 0; i < onLayout.size(); ++i) {
+            for (const QRectF &o : found.obstacles)
+                QVERIFY2(!circle(onLayout[i]).intersects(o), qPrintable(QString::number(onLayout[i].number)));
+            for (size_t j = i + 1; j < onLayout.size(); ++j)
+                QVERIFY(!circle(onLayout[i]).intersects(circle(onLayout[j])));
+        }
+
+        if (const QString out = qEnvironmentVariable("TBH_SCREENSHOT_DIR"); !out.isEmpty()) {
+            HarnessModel shown;
+            Harness h = bomSample();
+            if (const QString input = qEnvironmentVariable("TBH_PDF_INPUT"); !input.isEmpty())
+                h = *io::readTbhFile(input, nullptr);
+            shown.reset(h);
+            PdfExportOptions options;
+            options.bom = options.balloons = true;
+            QVERIFY(exportBuildPackage(shown, out + u"/balloons.pdf"_s, options, nullptr) > 0);
+        }
     }
 
     // #12 step 2: Bill of materials sheets after the pinouts, only when ticked; the other

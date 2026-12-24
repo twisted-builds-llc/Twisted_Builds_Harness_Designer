@@ -4,6 +4,7 @@
 #include "SelectionModel.h"
 #include "bom/BomCsv.h"
 #include "bom/BuildSheets.h"
+#include "print/Balloons.h"
 #include "calc/WireLength.h"
 #include "layout/LayoutScene.h"
 #include "model/Queries.h"
@@ -660,16 +661,27 @@ std::vector<TableBlock> pinoutBlocks(const Harness &harness)
 
 // The BOM tab's tables (as in the BOM CSV): parts, wire, cables, sleeving, other items; the
 // cut list prints on its own sheets. Empty sections are left out. Column widths follow the
-// longest text; columns of numbers are right aligned.
-std::vector<TableBlock> bomBlocks(const Harness &harness, const Library &library)
+// longest text; columns of numbers are right aligned. `itemColumn`: an Item column first, the
+// BOM balloons' numbers (bom::itemNumbers()).
+std::vector<TableBlock> bomBlocks(const Harness &harness, const Library &library, bool itemColumn)
 {
     const bom::Bom built = bom::buildBom(harness, library);
+    const bom::ItemNumbers items = bom::itemNumbers(built);
     std::vector<TableBlock> blocks;
-    for (bom::CsvSection section : {bom::CsvSection::Parts, bom::CsvSection::Wires, bom::CsvSection::Cables,
-                                    bom::CsvSection::Sleeving, bom::CsvSection::Extras}) {
-        const std::vector<QStringList> rows = bom::sectionRows(built, section, harness.info.units);
+    for (bom::CsvSection section : bom::kPrintedBomSections) {
+        std::vector<QStringList> rows = bom::sectionRows(built, section, harness.info.units);
         if (rows.size() < 2)
             continue;
+        if (itemColumn) {
+            const std::vector<int> &numbers = section == bom::CsvSection::Parts      ? items.parts
+                                              : section == bom::CsvSection::Wires    ? items.wires
+                                              : section == bom::CsvSection::Cables   ? items.cables
+                                              : section == bom::CsvSection::Sleeving ? items.sleeving
+                                                                                     : items.extras;
+            rows.front().prepend(Tr::tr("Item"));
+            for (size_t r = 1; r < rows.size(); ++r)
+                rows[r].prepend(r - 1 < numbers.size() ? QString::number(numbers[r - 1]) : QString());
+        }
         TableBlock block;
         block.heading = bom::bomSectionTitle(section);
         const QStringList &header = rows.front();
@@ -765,7 +777,10 @@ QRectF visibleItemsRect(const QGraphicsScene &scene)
 
 constexpr qreal kDrawingMargin = 10; // scene units kept free around a drawing on its sheet
 
-void drawScene(QPainter &p, QGraphicsScene &scene, const QRectF &area, const QString &emptyText)
+// `overlay`: drawn on top, given the scene -> page mapping of the render (BOM balloons).
+using SceneOverlay = std::function<void(QPainter &, const QTransform &, const QRectF &)>;
+void drawScene(QPainter &p, QGraphicsScene &scene, const QRectF &area, const QString &emptyText,
+               const SceneOverlay &overlay = {})
 {
     const QRectF items = visibleItemsRect(scene);
     if (items.isEmpty()) {
@@ -774,8 +789,10 @@ void drawScene(QPainter &p, QGraphicsScene &scene, const QRectF &area, const QSt
         p.drawText(area, Qt::AlignCenter, emptyText);
         return;
     }
-    scene.render(&p, area, items.adjusted(-kDrawingMargin, -kDrawingMargin, kDrawingMargin, kDrawingMargin),
-                 Qt::KeepAspectRatio);
+    const QRectF source = items.adjusted(-kDrawingMargin, -kDrawingMargin, kDrawingMargin, kDrawingMargin);
+    scene.render(&p, area, source, Qt::KeepAspectRatio);
+    if (overlay)
+        overlay(p, balloons::renderTransform(source, area), area);
 }
 
 // Every schematic sheet on one page, at one scale, each under its name and in a thin frame:
@@ -1472,13 +1489,28 @@ int paintSheets(const HarnessModel &source, QPagedPaintDevice &device, PrintCont
     // An add-on to an existing (factory) harness prints twice: whole, with the factory part
     // faded so the builder sees where the add-on joins it, then the add-on alone.
     const calc::FactoryParts factory = calc::factoryOnlyParts(harness, calc::wiresBySegment(harness, calc::LayoutGraph(harness)));
+    // BOM balloons: only with the BOM they point into, numbered from the same BOM (built
+    // from the harness with its part numbers, as bomBlocks() below).
+    std::optional<bom::Bom> balloonBom;
+    if (drawings && options.bom && options.balloons && !onlyOne) {
+        PdfExportOptions makers;
+        makers.hideManufacturers = options.hideManufacturers;
+        balloonBom = bom::buildBom(shareSafeHarness(source.harness(), makers), model.library());
+    }
+    const SceneOverlay layoutBalloons = [&](QPainter &p, const QTransform &toPage, const QRectF &area) {
+        if (!balloonBom)
+            return;
+        const balloons::Layout found = balloons::layoutTargets(layout, *balloonBom, toPage);
+        for (const balloons::Balloon &b : balloons::placeBalloons(found.targets, found.obstacles, area, balloons::kRadius, found.lines))
+            balloons::paintBalloon(p, b);
+    };
     if (!drawings || !printLayout) {
         // Cut list only, or no layout sheets chosen.
     } else if (factory.segmentIds.isEmpty() && factory.nodeIds.isEmpty()) {
         sheets.push_back({Tr::tr("Layout"),
                           options.hideLengths ? Tr::tr("Not to scale.") : Tr::tr("Not to scale: build to the lengths shown."),
                           [&](QPainter &p, const QRectF &area) {
-                              drawScene(p, layout, area, Tr::tr("Nothing is placed in the layout yet."));
+                              drawScene(p, layout, area, Tr::tr("Nothing is placed in the layout yet."), layoutBalloons);
                           },
                           true});
     } else {
@@ -1486,7 +1518,7 @@ int paintSheets(const HarnessModel &source, QPagedPaintDevice &device, PrintCont
                           Tr::tr("Not to scale. The existing (factory) harness is faded; build the rest."),
                           [&](QPainter &p, const QRectF &area) {
                               layout.setShowFactoryHarness(true);
-                              drawScene(p, layout, area, Tr::tr("Nothing is placed in the layout yet."));
+                              drawScene(p, layout, area, Tr::tr("Nothing is placed in the layout yet."), layoutBalloons);
                           },
                           true});
         sheets.push_back({Tr::tr("Layout - Add-on Only"),
@@ -1495,7 +1527,7 @@ int paintSheets(const HarnessModel &source, QPagedPaintDevice &device, PrintCont
                                                        "from the factory connector named under them."),
                           [&](QPainter &p, const QRectF &area) {
                               layout.setShowFactoryHarness(false);
-                              drawScene(p, layout, area, Tr::tr("The layout has only factory parts."));
+                              drawScene(p, layout, area, Tr::tr("The layout has only factory parts."), layoutBalloons);
                           },
                           true});
     }
@@ -1572,7 +1604,7 @@ int paintSheets(const HarnessModel &source, QPagedPaintDevice &device, PrintCont
     if (drawings && options.bom && !onlyOne) {
         PdfExportOptions makers;
         makers.hideManufacturers = options.hideManufacturers;
-        bomTables = bomBlocks(shareSafeHarness(source.harness(), makers), model.library());
+        bomTables = bomBlocks(shareSafeHarness(source.harness(), makers), model.library(), options.balloons);
         dropColumns(bomTables, options);
         fitNotes(bomTables, painter, content.width());
     }

@@ -164,6 +164,46 @@ QString sectionFileName(CsvSection section)
     return {};
 }
 
+ItemNumbers itemNumbers(const Bom &bom)
+{
+    ItemNumbers numbers;
+    int next = 1;
+    for (CsvSection section : kPrintedBomSections) {
+        auto number = [&](std::vector<int> &out, size_t count) {
+            for (size_t i = 0; i < count; ++i)
+                out.push_back(next++);
+        };
+        switch (section) {
+        case CsvSection::Parts:
+            number(numbers.parts, bom.parts.size());
+            break;
+        case CsvSection::Wires:
+            number(numbers.wires, bom.wires.size());
+            break;
+        case CsvSection::Cables:
+            number(numbers.cables, bom.cables.size());
+            break;
+        case CsvSection::Sleeving:
+            number(numbers.sleeving, bom.sleeving.size());
+            break;
+        case CsvSection::Extras:
+            number(numbers.extras, bom.extras.size());
+            break;
+        case CsvSection::CutList:
+            break; // not on the printed BOM
+        }
+    }
+    return numbers;
+}
+
+int itemNumber(const ItemNumbers &numbers, const ItemPlace &place)
+{
+    const std::vector<int> &list = place.lineKind == ItemPlace::Line::Part    ? numbers.parts
+                                   : place.lineKind == ItemPlace::Line::Cable ? numbers.cables
+                                                                              : numbers.sleeving;
+    return place.line < list.size() ? list[place.line] : 0;
+}
+
 std::vector<QStringList> sectionRows(const Bom &bom, CsvSection section, Units units)
 {
     const QString u = unitsSymbol(units);

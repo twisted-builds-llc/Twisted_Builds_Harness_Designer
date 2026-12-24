@@ -448,6 +448,16 @@ QRectF LayoutNodeItem::labelRect() const
     }
 }
 
+QRectF LayoutNodeItem::symbolRect() const
+{
+    if (m_node.type == LayoutNodeType::Branch)
+        return m_branchPath.boundingRect();
+    if (hasIcon())
+        return facingTransform().map(iconPath()).boundingRect();
+    const qreal r = std::max(kRadius, coveringBand().second);
+    return QRectF(-r, -r, 2 * r, 2 * r);
+}
+
 QRectF LayoutNodeItem::boundingRect() const
 {
     QRectF rect(-30, -30, 60, 60); // icons, leads and selection rings in any facing
