@@ -4,12 +4,14 @@
 #include "SelectionModel.h"
 #include "bom/BomCsv.h"
 #include "bom/BuildSheets.h"
-#include "print/Balloons.h"
+#include "calc/Idents.h"
 #include "calc/WireLength.h"
 #include "layout/LayoutScene.h"
 #include "model/Queries.h"
+#include "print/Balloons.h"
 #include "schematic/SchematicScene.h"
 #include "ui/Format.h"
+#include "ui/IdentStrip.h"
 #include "ui/NoteItem.h"
 #include "ui/PartImage.h"
 #include "ui/WireColors.h"
@@ -100,6 +102,10 @@ struct Cell
     QString wireColor;   // base color: draws a swatch before the text
     QString wireStripe;
     bool checkbox = false;
+    // #29: ident markers, drawn as colored boxes in place of the text; fitNotes() breaks them
+    // into lines.
+    IdentEnds idents;
+    std::vector<IdentLine> identLines;
 };
 
 Cell textCell(const QString &text)
@@ -128,6 +134,14 @@ Cell colorCell(const QString &base, const QString &stripe)
     cell.text = colorText(base, stripe);
     cell.wireColor = base;
     cell.wireStripe = stripe;
+    return cell;
+}
+
+Cell identCell(const IdentEnds &ends)
+{
+    Cell cell;
+    cell.text = calc::identText(ends.digitsA, ends.digitsB);
+    cell.idents = ends;
     return cell;
 }
 
@@ -200,6 +214,7 @@ qreal titleBlockWidth(const QRectF &frame)
 }
 
 constexpr qreal kRowHeight = pt(14);
+constexpr qreal kIdentBox = pt(8.5); // height of an ident marker box
 constexpr qreal kLineStep = pt(10); // each further line of a wrapped row (8 pt text)
 constexpr qreal kHeadingHeight = pt(20);
 constexpr qreal kBlockGap = pt(12);
@@ -265,6 +280,12 @@ std::vector<std::vector<BlockSlice>> paginate(const std::vector<TableBlock> &blo
     return sheets;
 }
 
+// Room for the "A" / "B" in front of ident markers that differ from end to end.
+qreal identLabelWidth(const IdentEnds &ends)
+{
+    return ends.digitsA == ends.digitsB ? 0 : pt(8);
+}
+
 void drawSwatch(QPainter &p, const QRectF &box, const QString &base, const QString &stripe)
 {
     paintWireSwatch(p, box, base, stripe, QPen(kInk, pt(0.5)));
@@ -305,6 +326,14 @@ qreal drawSlice(QPainter &p, const BlockSlice &slice, const QRectF &area)
                 p.setPen(QPen(kInk, pt(0.6)));
                 p.setBrush(Qt::NoBrush);
                 p.drawRect(QRectF(box.center().x() - side / 2, box.center().y() - side / 2, side, side));
+                continue;
+            }
+            if (!cell.identLines.empty()) {
+                qreal lineTop = top + (height - qreal(cell.identLines.size() - 1) * kLineStep - kIdentBox) / 2;
+                for (const IdentLine &line : cell.identLines) {
+                    paintIdentLine(p, line, {box.left(), lineTop}, kIdentBox, identLabelWidth(cell.idents), QPen(kInk, pt(0.4)));
+                    lineTop += kLineStep;
+                }
                 continue;
             }
             if (!cell.wireColor.isEmpty() && wireColor(cell.wireColor).isValid()) {
@@ -437,6 +466,14 @@ void fitNotes(std::vector<TableBlock> &blocks, QPainter &p, qreal width)
                     block.rowLines[r] = std::max(block.rowLines[r], int(lines.size()));
                 }
             }
+            for (size_t r = 0; total > 0 && r < block.rows.size(); ++r) {
+                Cell &cell = block.rows[r][c];
+                if (cell.idents.isEmpty())
+                    continue;
+                const qreal room = width * block.columns[c].weight / total - 2 * pad - identLabelWidth(cell.idents);
+                cell.identLines = identLines(cell.idents, int(room / identBoxWidth(kIdentBox)));
+                block.rowLines[r] = std::max(block.rowLines[r], int(cell.identLines.size()));
+            }
             if (!block.columns[c].footnotes || total <= 0)
                 continue;
             const qreal room = width * block.columns[c].weight / total - 2 * pad;
@@ -456,7 +493,16 @@ void fitNotes(std::vector<TableBlock> &blocks, QPainter &p, qreal width)
 
 // ---- Sheet content ------------------------------------------------------------------
 
-// `keys`: the columns to print, in order (cutListColumnKeys()); unknown keys are skipped.
+// Whether any wire that is built has ident markers.
+bool hasIdents(const Harness &harness)
+{
+    return std::any_of(harness.wires.begin(), harness.wires.end(), [](const Wire &w) {
+        return !w.factory && !(calc::wireIdents(w, false).isEmpty() && calc::wireIdents(w, true).isEmpty());
+    });
+}
+
+// `keys`: the columns to print, in order (cutListColumnKeys()); unknown keys are skipped, and
+// so is "idents" where no wire has any.
 TableBlock cutListBlock(const Harness &harness, const Library &library, const QStringList &keys)
 {
     const Units units = harness.info.units;
@@ -472,11 +518,15 @@ TableBlock cutListBlock(const Harness &harness, const Library &library, const QS
                                      {Tr::tr("Gauge"), 1.0},
                                      {Tr::tr("Type"), 1.0},
                                      {Tr::tr("Cable"), 1.2},
+                                     {Tr::tr("Idents"), 1.2},
                                      {Tr::tr("Cut length"), 1.2, Qt::AlignRight},
                                      {Tr::tr("Note"), 1.3, Qt::AlignLeft, true}};
     const QStringList allKeys = cutListColumnKeys();
+    const bool idents = hasIdents(harness);
     std::vector<int> picked;
     for (const QString &key : keys) {
+        if (key == QLatin1String("idents") && !idents)
+            continue; // no wire has markers: the room goes to the other columns
         const int index = int(allKeys.indexOf(key));
         if (index >= 0 && std::find(picked.begin(), picked.end(), index) == picked.end())
             picked.push_back(index);
@@ -501,6 +551,7 @@ TableBlock cutListBlock(const Harness &harness, const Library &library, const QS
                                          textCell(gaugeText(c.gauge)),
                                          textCell(c.wireTypeName),
                                          textCell(bom::cutLineCableText(c)),
+                                         identCell({c.identsA, c.identsB, c.identColorsA, c.identColorsB}),
                                          textCell(c.cutMm ? formatLength(*c.cutMm, units) : QStringLiteral("—")),
                                          textCell(note)};
         std::vector<Cell> row;
@@ -535,6 +586,17 @@ std::vector<TableBlock> suppliedBlocks(const Harness &harness, const Library &li
                               colorCell(s.baseColor, s.stripeColor), textCell(gaugeText(s.gauge)), textCell(s.partNumber),
                               textCell(s.suppliedMm ? formatLength(*s.suppliedMm, units) : QStringLiteral("—")),
                               textCell(s.trimToMm ? formatLength(*s.trimToMm, units) : QStringLiteral("—"))});
+    // #29: markers go on supplied leads too.
+    std::vector<IdentEnds> ends;
+    for (const bom::SuppliedLine &s : bom.supplied)
+        for (const Wire &w : harness.wires)
+            if (w.id == s.wireId)
+                ends.push_back(identEnds(library, w));
+    if (std::any_of(ends.begin(), ends.end(), [](const IdentEnds &e) { return !e.isEmpty(); })) {
+        block.columns.push_back({Tr::tr("Idents"), 1.2});
+        for (size_t r = 0; r < block.rows.size() && r < ends.size(); ++r)
+            block.rows[r].push_back(identCell(ends[r]));
+    }
     return {block};
 }
 
@@ -596,7 +658,7 @@ std::vector<TableBlock> cableBlocks(const Harness &harness)
     return {block};
 }
 
-std::vector<TableBlock> pinoutBlocks(const Harness &harness)
+std::vector<TableBlock> pinoutBlocks(const Harness &harness, const Library &library)
 {
     // Long circuit text, wire names and far ends wrap (item 5b).
     const std::vector<Column> columns = {{Tr::tr("Pin"), 0.7},
@@ -630,6 +692,11 @@ std::vector<TableBlock> pinoutBlocks(const Harness &harness)
         // connector's notes under its table.
         const bool pinNotes = std::any_of(table.rows.begin(), table.rows.end(),
                                           [](const bom::PinoutRow &r) { return !r.notes.isEmpty(); });
+        // #29: the markers on this end of each wire, in the tables that have any.
+        const bool idents = std::any_of(table.rows.begin(), table.rows.end(),
+                                        [](const bom::PinoutRow &r) { return !r.idents.isEmpty(); });
+        if (idents)
+            block.columns.push_back({Tr::tr("Idents"), 1.2});
         if (pinNotes)
             block.columns.push_back({Tr::tr("Notes"), 2.0, Qt::AlignLeft, true});
         if (!table.notes.isEmpty())
@@ -649,6 +716,15 @@ std::vector<TableBlock> pinoutBlocks(const Harness &harness)
                        textCell(r.shield && !r.cables.isEmpty() ? Tr::tr("%1 shield").arg(r.cables.front())
                                                                 : r.cables.join(QStringLiteral(", "))),
                        textCell(r.otherEnd)};
+            }
+            if (idents) {
+                QStringList colors;
+                const auto wire = std::find_if(harness.wires.begin(), harness.wires.end(),
+                                               [&](const Wire &w) { return w.id == r.wireId; });
+                if (wire != harness.wires.end())
+                    for (const calc::IdentMarker &m : calc::identMarkers(library, *wire, r.idents))
+                        colors << m.color;
+                row.push_back(identCell({r.idents, r.idents, colors, colors}));
             }
             if (pinNotes)
                 row.push_back(textCell(r.notes));
@@ -1302,14 +1378,15 @@ QStringList cutListColumnKeys()
 {
     return {QStringLiteral("cut"),   QStringLiteral("number"), QStringLiteral("circuit"), QStringLiteral("wire"),
             QStringLiteral("endA"),  QStringLiteral("endB"),   QStringLiteral("color"),   QStringLiteral("gauge"),
-            QStringLiteral("type"),  QStringLiteral("cable"),  QStringLiteral("length"),  QStringLiteral("note")};
+            QStringLiteral("type"),  QStringLiteral("cable"),  QStringLiteral("idents"),  QStringLiteral("length"),
+            QStringLiteral("note")};
 }
 
 QStringList cutListPrintColumnKeys()
 {
     return {QStringLiteral("cut"),   QStringLiteral("number"), QStringLiteral("circuit"), QStringLiteral("wire"),
             QStringLiteral("gauge"), QStringLiteral("color"),  QStringLiteral("type"),    QStringLiteral("cable"),
-            QStringLiteral("length"), QStringLiteral("endA"),  QStringLiteral("endB"),    QStringLiteral("note")};
+            QStringLiteral("idents"), QStringLiteral("length"), QStringLiteral("endA"),  QStringLiteral("endB"),    QStringLiteral("note")};
 }
 
 std::vector<QStringList> cutListText(const Harness &harness, const Library &library, const QStringList &keys)
@@ -1566,7 +1643,7 @@ int paintSheets(const HarnessModel &source, QPagedPaintDevice &device, PrintCont
     for (TableBlock &block : cableBlocks(harness))
         cutList.push_back(std::move(block));
     dropColumns(cutList, options);
-    std::vector<TableBlock> pinouts = pinoutBlocks(harness);
+    std::vector<TableBlock> pinouts = pinoutBlocks(harness, model.library());
     fitNotes(cutList, painter, content.width());
     fitNotes(pinouts, painter, content.width());
     auto addTableSheets = [&](const QString &title, const QString &subtitle, const std::vector<TableBlock> &blocks) {

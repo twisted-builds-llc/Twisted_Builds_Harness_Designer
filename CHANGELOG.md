@@ -32,6 +32,15 @@
   line, whose wires always left from the left. New wires on the same side of two stacked connectors
   now get lanes of their own instead of being drawn on top of each other.
 
+### Wires
+- **Ident markers** ([#29](https://github.com/twisted-builds-llc/Twisted_Builds_Harness_Designer/issues/29)): the small colored heat shrink sleeves that spell a wire's circuit
+  number. A wire's properties take the digits, *From circuit ID* fills them for one wire or many
+  (C012 = 0-1-2), and end B can have its own. They show as colored boxes on the cut list and the
+  pinout sheets, and the BOM counts the sleeves. *Most per wire end* in the Harness panel is 3 to
+  start with and goes up to 99; Problems lists the ends that have more, and nothing is ever cut
+  short. The parts library has an *Ident Markers* tab for your own kits: no part numbers are
+  seeded, and the colors are the usual ones for each digit until you change them.
+
 ### Layout
 - **Flag notes point at connectors** ([#12](https://github.com/twisted-builds-llc/Twisted_Builds_Harness_Designer/issues/12)): right-click a flag note > *Point at Connectors...*,
   or a connector > *Add Flag Note*, and the note's numbered square gets a line to the connector and

@@ -7,7 +7,7 @@
 // UTF-8 with or without a byte order mark.
 //
 // Columns (header text, case-insensitive):
-//   Type            housing | terminal | seal | plug | boot   (required)
+//   Type            housing | terminal | seal | plug | boot | ident   (required)
 //   Part number                                                (required)
 //   Manufacturer, Description
 //   Family          housings
@@ -26,6 +26,10 @@
 //                   housings: sizes of its cavities, "size: cavities" separated by ";",
 //                   e.g. "20: 1-26; 16: 27-29" (also read from "Contact sizes")
 
+//   Digit, Color, Size   ident markers: the digit (required), its color code (empty = the
+//                   usual one for the digit) and the size on the packet; Insulation min / max
+//                   are the wires they take
+
 #include "model/Harness.h"
 
 #include <QByteArray>
@@ -38,6 +42,7 @@ struct PartsCsv
     std::vector<ConnectorPart> connectorParts;
     std::vector<PinPart> pinParts;
     std::vector<BootPart> bootParts;
+    std::vector<IdentPart> identParts;
     // "Line 4: ..." for each row that was skipped, or why the file was not read at all.
     QStringList problems;
 };

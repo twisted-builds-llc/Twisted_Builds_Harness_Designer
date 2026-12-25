@@ -1,8 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "bom/BomCsv.h"
 
+#include "calc/Idents.h"
+
 #include <QCoreApplication>
 #include <QLocale>
+
+#include <algorithm>
 
 namespace tbh::bom {
 
@@ -91,6 +95,8 @@ QString categoryName(PartCategory c)
         return Tr::tr("Cavity plug");
     case PartCategory::Splice:
         return Tr::tr("Splice");
+    case PartCategory::IdentMarker:
+        return Tr::tr("Ident marker");
     case PartCategory::Label:
         return Tr::tr("Label");
     case PartCategory::Tie:
@@ -239,6 +245,13 @@ std::vector<QStringList> sectionRows(const Bom &bom, CsvSection section, Units u
                         cutLineCableText(c), c.cutMm ? length(*c.cutMm, units) : QString(),
                         cutLineNote(c, Tr::tr("not routed"), Tr::tr("a branch has no length"),
                                     Tr::tr("manual length"))});
+        // #29: after the columns every file has, and only where there are markers.
+        if (std::any_of(bom.cutList.begin(), bom.cutList.end(),
+                        [](const CutLine &c) { return !c.identsA.isEmpty() || !c.identsB.isEmpty(); })) {
+            csv.front() << Tr::tr("Idents A") << Tr::tr("Idents B");
+            for (size_t i = 0; i < bom.cutList.size(); ++i)
+                csv[i + 1] << calc::identText(bom.cutList[i].identsA) << calc::identText(bom.cutList[i].identsB);
+        }
         break;
     case CsvSection::Cables:
         csv.push_back({Tr::tr("Kind"), Tr::tr("Part number"), Tr::tr("Pieces"), Tr::tr("Length (%1)").arg(u),

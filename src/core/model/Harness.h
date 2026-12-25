@@ -59,6 +59,9 @@ enum class LayoutNodeType { Connector, Branch, Splice, FlyingLead, Eyelet };
 // Only Full in v1 (sleeving covers the whole segment).
 enum class SleevingCoverage { Full };
 
+// #29: the hard limit on ident markers on one end of a wire.
+inline constexpr int kMaxIdentsPerEnd = 99;
+
 struct Settings {
     double packingFactor = 0.70;
     double serviceLoopPercent = 0.0;
@@ -71,6 +74,9 @@ struct Settings {
     // Extra length a conductor of a built twisted cable needs for its twist, as a percentage
     // of its run. Approximate default; depends on the twist rate and wire size.
     double twistTakeUpPercent = 5.0;
+    // #29: the most ident markers a wire end may have, 1 to kMaxIdentsPerEnd. Ends over it are
+    // listed in Problems; their markers stay.
+    int maxIdents = 3;
     QJsonObject extra;
 
     bool operator==(const Settings &) const = default;
@@ -236,6 +242,11 @@ struct Wire {
     // #16: this placed lead's Trim to, typed (a lead with a bare end; nullopt = the length its
     // route needs). Staggered splices, long OEM leads.
     std::optional<double> trimToMm;
+    // #29 ident markers: the digits the sleeves on each end stand for, the one nearest the
+    // connector first, e.g. "012"; "" = none. End B: nullopt = the same as end A. Read end B
+    // through calc::wireIdents().
+    QString identA;
+    std::optional<QString> identB;
 
     bool operator==(const Wire &) const = default;
 };
@@ -674,12 +685,30 @@ struct BootPart {
     bool operator==(const BootPart &) const = default;
 };
 
+// #29: an ident marker, a colored heat shrink sleeve that stands for one digit. Listed by
+// digit and part number, as one part number may cover several colors.
+struct IdentPart {
+    QString partNumber;
+    QString manufacturer;
+    QString family; // e.g. the kit it comes from
+    QString description;
+    int digit = 0;  // 0 to 9
+    QString color;  // standard color name or #rrggbb; empty = calc::defaultIdentColor()
+    QString size;   // as printed on the packet, e.g. "1/8 in"
+    std::optional<double> wireMinMm; // insulation outer diameters it takes
+    std::optional<double> wireMaxMm;
+    bool approximate = false; // see WireType::approximate
+    QJsonObject extra;
+    bool operator==(const IdentPart &) const = default;
+};
+
 struct Library {
     std::vector<WireType> wireTypes;
     std::vector<Sleeving> sleevings;
     std::vector<ConnectorPart> connectorParts;
     std::vector<PinPart> pinParts;
     std::vector<BootPart> bootParts;
+    std::vector<IdentPart> identParts;
 
     const WireType *wireType(const QString &id) const;
     const Sleeving *sleeving(const QString &id) const;
@@ -687,12 +716,13 @@ struct Library {
     const ConnectorPart *connectorPart(const QString &partNumber) const;
     const PinPart *pinPart(PinPartKind kind, const QString &partNumber) const;
     const BootPart *bootPart(const QString &partNumber) const;
+    const IdentPart *identPart(int digit, const QString &partNumber) const;
     // Distinct sleeving families in catalog order.
     QStringList sleevingFamilies() const;
     bool isEmpty() const
     {
         return wireTypes.empty() && sleevings.empty() && connectorParts.empty() && pinParts.empty()
-               && bootParts.empty();
+               && bootParts.empty() && identParts.empty();
     }
     bool operator==(const Library &) const = default;
 };

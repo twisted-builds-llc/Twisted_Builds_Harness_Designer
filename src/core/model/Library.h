@@ -28,6 +28,8 @@ int bootOpeningCount(BootKind kind, bool *exact = nullptr);
 // Why `part` cannot be saved (no part number, wrong number of openings, repeated or empty
 // opening labels, a recovered diameter above its expanded one), or empty.
 QString bootPartProblem(const BootPart &part);
+// Same for an ident marker.
+QString identPartProblem(const IdentPart &part);
 
 // Part numbers to offer for a cavity of housing `housingPartNumber`:
 // - the parts of `kind` the housing lists (in its order, also ones missing from the

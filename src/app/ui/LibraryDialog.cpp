@@ -92,6 +92,7 @@ LibraryDialog::LibraryDialog(const Library &library, QWidget *parent)
     , m_connectorParts(new ConnectorPartsPage(this))
     , m_pinParts(new PinPartsPage(this))
     , m_bootParts(new BootPartsPage(this))
+    , m_identParts(new IdentPartsPage(this))
 {
     setWindowTitle(tr("Parts Library"));
     resize(1000, 600);
@@ -177,13 +178,14 @@ LibraryDialog::LibraryDialog(const Library &library, QWidget *parent)
     tabs->addTab(m_connectorParts, tr("Connectors"));
     tabs->addTab(m_pinParts, tr("Terminals, Seals && Plugs"));
     tabs->addTab(m_bootParts, tr("Boots"));
+    tabs->addTab(m_identParts, tr("Ident Markers"));
 
     auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel
                                              | QDialogButtonBox::RestoreDefaults,
                                          this);
     auto *importCsv = new QPushButton(tr("Import Parts CSV..."), this);
     auto *csvTemplate = new QPushButton(tr("Save CSV Template..."), this);
-    importCsv->setToolTip(tr("Add connector housings, terminals, seals, plugs and boots from a CSV file, e.g. "
+    importCsv->setToolTip(tr("Add connector housings, terminals, seals, plugs, boots and ident markers from a CSV file, e.g. "
                              "saved from a spreadsheet. Parts with a part number already in the library "
                              "are replaced."));
     csvTemplate->setToolTip(tr("Save an example CSV file with every column, to fill in a spreadsheet."));
@@ -215,6 +217,7 @@ LibraryDialog::LibraryDialog(const Library &library, QWidget *parent)
         m_connectorParts->load(m_library.connectorParts);
         m_pinParts->load(m_library.pinParts);
         m_bootParts->load(m_library.bootParts);
+        m_identParts->load(m_library.identParts);
     });
     connect(m_types, &QListWidget::currentRowChanged, this, [this](int row) {
         QString error;
@@ -265,12 +268,14 @@ LibraryDialog::LibraryDialog(const Library &library, QWidget *parent)
     m_connectorParts->load(m_library.connectorParts);
     m_pinParts->load(m_library.pinParts);
     m_bootParts->load(m_library.bootParts);
+    m_identParts->load(m_library.identParts);
 }
 
 bool LibraryDialog::importPartsCsv(const QByteArray &data, QString *summary)
 {
     const io::PartsCsv parts = io::readPartsCsv(data);
-    if (parts.connectorParts.empty() && parts.pinParts.empty() && parts.bootParts.empty()) {
+    if (parts.connectorParts.empty() && parts.pinParts.empty() && parts.bootParts.empty()
+        && parts.identParts.empty()) {
         *summary = tr("No parts were imported.");
         if (!parts.problems.isEmpty())
             *summary += u'\n' + parts.problems.join(u'\n');
@@ -279,7 +284,8 @@ bool LibraryDialog::importPartsCsv(const QByteArray &data, QString *summary)
     // Take the pages' current edits first, so the import adds to them.
     QString error;
     if (!m_connectorParts->store(&m_library.connectorParts, &error)
-        || !m_pinParts->store(&m_library.pinParts, &error) || !m_bootParts->store(&m_library.bootParts, &error)) {
+        || !m_pinParts->store(&m_library.pinParts, &error) || !m_bootParts->store(&m_library.bootParts, &error)
+        || !m_identParts->store(&m_library.identParts, &error)) {
         *summary = tr("Fix this before importing: %1").arg(error);
         return false;
     }
@@ -289,6 +295,7 @@ bool LibraryDialog::importPartsCsv(const QByteArray &data, QString *summary)
     m_connectorParts->load(m_library.connectorParts);
     m_pinParts->load(m_library.pinParts);
     m_bootParts->load(m_library.bootParts);
+    m_identParts->load(m_library.identParts);
     QStringList lines{tr("Imported %1 new parts and replaced %2 with the same part number.").arg(added).arg(replaced)};
     if (!parts.problems.isEmpty()) {
         constexpr qsizetype kShown = 20;
@@ -482,7 +489,8 @@ void LibraryDialog::accept()
     if (!storeType(m_currentType, &error) || !storeSleevings(&error)
         || !m_connectorParts->store(&m_library.connectorParts, &error)
         || !m_pinParts->store(&m_library.pinParts, &error)
-        || !m_bootParts->store(&m_library.bootParts, &error)) {
+        || !m_bootParts->store(&m_library.bootParts, &error)
+        || !m_identParts->store(&m_library.identParts, &error)) {
         QMessageBox::warning(this, tr("Parts Library"), error);
         return;
     }
@@ -540,6 +548,14 @@ void LibraryDialog::accept()
         if (compare != p)
             p.approximate = false;
     }
+    for (IdentPart &p : m_library.identParts) {
+        const IdentPart *old = m_original.identPart(p.digit, p.partNumber);
+        IdentPart compare = old ? *old : IdentPart{};
+        compare.approximate = p.approximate;
+        compare.extra = p.extra;
+        if (!old || compare != p)
+            p.approximate = false;
+    }
     QDialog::accept();
 }
 
@@ -547,7 +563,8 @@ bool LibraryDialog::storeAll(QString *error)
 {
     return storeType(m_currentType, error) && storeSleevings(error)
            && m_connectorParts->store(&m_library.connectorParts, error)
-           && m_pinParts->store(&m_library.pinParts, error) && m_bootParts->store(&m_library.bootParts, error);
+           && m_pinParts->store(&m_library.pinParts, error) && m_bootParts->store(&m_library.bootParts, error)
+           && m_identParts->store(&m_library.identParts, error);
 }
 
 namespace {
@@ -566,7 +583,7 @@ QString pinKindName(PinPartKind kind)
 }
 
 // Whether `library` already has the entry (by id, or part number for parts).
-bool hasEntry(const Library &library, const std::variant<WireType, Sleeving, ConnectorPart, PinPart, BootPart> &entry)
+bool hasEntry(const Library &library, const std::variant<WireType, Sleeving, ConnectorPart, PinPart, BootPart, IdentPart> &entry)
 {
     struct Visitor
     {
@@ -576,11 +593,12 @@ bool hasEntry(const Library &library, const std::variant<WireType, Sleeving, Con
         bool operator()(const ConnectorPart &p) const { return library.connectorPart(p.partNumber); }
         bool operator()(const PinPart &p) const { return library.pinPart(p.kind, p.partNumber); }
         bool operator()(const BootPart &p) const { return library.bootPart(p.partNumber); }
+        bool operator()(const IdentPart &p) const { return library.identPart(p.digit, p.partNumber); }
     };
     return std::visit(Visitor{library}, entry);
 }
 
-void addEntry(Library &library, const std::variant<WireType, Sleeving, ConnectorPart, PinPart, BootPart> &entry)
+void addEntry(Library &library, const std::variant<WireType, Sleeving, ConnectorPart, PinPart, BootPart, IdentPart> &entry)
 {
     struct Visitor
     {
@@ -590,6 +608,7 @@ void addEntry(Library &library, const std::variant<WireType, Sleeving, Connector
         void operator()(const ConnectorPart &p) const { library.connectorParts.push_back(p); }
         void operator()(const PinPart &p) const { library.pinParts.push_back(p); }
         void operator()(const BootPart &p) const { library.bootParts.push_back(p); }
+        void operator()(const IdentPart &p) const { library.identParts.push_back(p); }
     };
     std::visit(Visitor{library}, entry);
 }
@@ -672,6 +691,8 @@ void LibraryDialog::setOtherLibraries(const std::vector<OtherLibrary> &others, c
             offer(p, other.name);
         for (const BootPart &p : other.library.bootParts)
             offer(p, other.name);
+        for (const IdentPart &p : other.library.identParts)
+            offer(p, other.name);
     }
     m_others->resizeColumnsToContents();
     filterOthers();
@@ -716,6 +737,11 @@ void LibraryDialog::addOtherRow(const OtherEntry &entry, const QString &library)
         Text operator()(const BootPart &p) const
         {
             return {LibraryDialog::tr("Boot"), p.partNumber, p.description, p.approximate, {p.manufacturer, p.family}};
+        }
+        Text operator()(const IdentPart &p) const
+        {
+            return {LibraryDialog::tr("Ident marker"), LibraryDialog::tr("%1 (digit %2)").arg(p.partNumber).arg(p.digit),
+                    p.description, p.approximate, {p.manufacturer, p.family}};
         }
     };
     const Text text = std::visit(Visitor{}, entry);
@@ -763,6 +789,7 @@ bool LibraryDialog::copyOtherEntries(QList<int> rows)
     m_connectorParts->load(m_library.connectorParts);
     m_pinParts->load(m_library.pinParts);
     m_bootParts->load(m_library.bootParts);
+    m_identParts->load(m_library.identParts);
     return true;
 }
 

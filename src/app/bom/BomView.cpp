@@ -6,11 +6,13 @@
 #include "bom/BuildSheets.h"
 #include "bom/CheckBoxDelegate.h"
 #include "bom/WireColorDelegate.h"
+#include "calc/Idents.h"
 #include "print/PdfExport.h"
 #include "ui/TableColumns.h"
 #include "commands/EntityCommands.h"
 #include "ui/FileFolders.h"
 #include "ui/Format.h"
+#include "ui/IdentStrip.h"
 #include "ui/TextSizeCombo.h"
 #include "ui/WireColors.h"
 #include "ui/properties/PanelWidgets.h"
@@ -46,8 +48,8 @@ namespace {
 
 enum ExtraColumn { ExPart, ExDescription, ExQuantity, ExUnit, ExNotes };
 enum CutColumn {
-    CutDone, CutNumber, CutCircuit, CutWire, CutEndA, CutEndB, CutColor, CutGauge, CutType, CutCable, CutLength,
-    CutNote
+    CutDone, CutNumber, CutCircuit, CutWire, CutEndA, CutEndB, CutColor, CutGauge, CutType, CutCable, CutIdents,
+    CutLength, CutNote
 };
 
 // Sort value for columns whose text does not sort right (numbers, check boxes).
@@ -133,6 +135,8 @@ QString categoryName(bom::PartCategory c)
         return QCoreApplication::translate("tbh::app::BomView", "Cavity plug");
     case bom::PartCategory::Splice:
         return QCoreApplication::translate("tbh::app::BomView", "Splice");
+    case bom::PartCategory::IdentMarker:
+        return QCoreApplication::translate("tbh::app::BomView", "Ident marker");
     case bom::PartCategory::Label:
         return QCoreApplication::translate("tbh::app::BomView", "Label");
     case bom::PartCategory::Tie:
@@ -153,7 +157,7 @@ BomView::BomView(Document *document, QWidget *parent)
                          tr("With waste"), tr("Note")},
                         this))
     , m_cutList(makeTable({tr("Cut"), tr("#"), tr("Circuit ID"), tr("Wire"), tr("End A"), tr("End B"), tr("Color"),
-                           tr("Gauge"), tr("Wire type"), tr("Cable"), tr("Cut length"), tr("Note")},
+                           tr("Gauge"), tr("Wire type"), tr("Cable"), tr("Idents"), tr("Cut length"), tr("Note")},
                           this))
     , m_cables(makeTable({tr("Kind"), tr("Part number"), tr("Pieces"), tr("Length"), tr("With waste"), tr("Used at"),
                           tr("Note")},
@@ -162,6 +166,7 @@ BomView::BomView(Document *document, QWidget *parent)
     , m_parts(makeTable({tr("Category"), tr("Part number"), tr("Description"), tr("Qty"), tr("Used at")}, this))
     , m_extras(makeTable({tr("Part number"), tr("Description"), tr("Qty"), tr("Unit"), tr("Notes")}, this))
     , m_colorDelegate(new WireColorDelegate(this))
+    , m_identDelegate(new IdentDelegate(this))
     , m_checkDelegate(new CheckBoxDelegate(this))
     , m_colorDisplay(preferences::wireColorDisplay())
 {
@@ -169,6 +174,10 @@ BomView::BomView(Document *document, QWidget *parent)
     m_colorDelegate->setSwatchesShown(m_colorDisplay != preferences::WireColorDisplay::Off);
     m_wires->setItemDelegateForColumn(0, m_colorDelegate);
     m_cutList->setItemDelegateForColumn(CutColor, m_colorDelegate);
+    m_identDelegate->setBoxesShown(m_colorDisplay != preferences::WireColorDisplay::Off);
+    m_cutList->setItemDelegateForColumn(CutIdents, m_identDelegate);
+    m_cutList->horizontalHeaderItem(CutIdents)->setToolTip(
+        tr("Ident markers on each end, the one nearest the connector first"));
     m_wires->setAccessibleName(tr("Wire totals"));
     m_cutList->setAccessibleName(tr("Cut list"));
     m_cables->setAccessibleName(tr("Cable totals"));
@@ -445,6 +454,13 @@ void BomView::refresh()
         m_cutList->setItem(r, CutGauge, cell(gaugeText(c.gauge)));
         m_cutList->setItem(r, CutType, cell(c.wireTypeName));
         m_cutList->setItem(r, CutCable, cell(bom::cutLineCableText(c)));
+        auto *idents = cell(calc::identText(c.identsA, c.identsB));
+        idents->setData(kIdentDigitsARole, c.identsA);
+        idents->setData(kIdentColorsARole, c.identColorsA);
+        idents->setData(kIdentDigitsBRole, c.identsB);
+        idents->setData(kIdentColorsBRole, c.identColorsB);
+        idents->setToolTip(idents->text());
+        m_cutList->setItem(r, CutIdents, idents);
         auto *length = cell(c.cutMm ? formatLength(*c.cutMm, units) : QString(), true);
         if (c.cutMm) {
             length->setData(kCutMmRole, *c.cutMm);
@@ -618,6 +634,7 @@ void BomView::applyPreferences()
 {
     m_colorDisplay = preferences::wireColorDisplay();
     m_colorDelegate->setSwatchesShown(m_colorDisplay != preferences::WireColorDisplay::Off);
+    m_identDelegate->setBoxesShown(m_colorDisplay != preferences::WireColorDisplay::Off);
     applyTextSize();
     refresh();
 }

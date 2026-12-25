@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "calc/WireLength.h"
 
+#include "calc/Idents.h"
 #include "calc/Protection.h"
 
 #include "calc/Bundle.h"
@@ -620,6 +621,17 @@ std::vector<Problem> findProblems(const Harness &harness, const Library &library
             add(Problem::Kind::DuplicateCircuitId, w.id,
                                 Tr::tr("Circuit ID %1 is used by more than one wire.").arg(id));
         }
+    }
+    for (const Wire &w : harness.wires) {
+        const qsizetype markers = std::max(wireIdents(w, false).size(), wireIdents(w, true).size());
+        if (!w.factory && markers > harness.settings.maxIdents)
+            add(Problem::Kind::TooManyIdents, w.id,
+                Tr::tr("%1 has %2 ident markers on one end; the harness allows %3 (Harness > Ident markers).")
+                    .arg(!w.circuitId.trimmed().isEmpty() ? w.circuitId.trimmed()
+                         : w.name.isEmpty()               ? Tr::tr("(unlabeled)")
+                                                          : w.name)
+                    .arg(markers)
+                    .arg(harness.settings.maxIdents));
     }
     auto addDuplicateLabels = [&](const auto &items, const char *message) {
         QSet<QString> used;

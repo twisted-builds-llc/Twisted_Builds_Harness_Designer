@@ -485,8 +485,8 @@ private slots:
         int arranged = 0;
         for (QTableView *table : dialog.findChildren<QTableView *>())
             arranged += TableColumns::find(table) != nullptr;
-        // Wire ODs, sleeving, terminals/seals/plugs (the boot openings table is left alone).
-        QCOMPARE(arranged, 3);
+        // Wire ODs, sleeving, terminals/seals/plugs, ident markers (the boot openings table is left alone).
+        QCOMPARE(arranged, 4);
     }
 };
 

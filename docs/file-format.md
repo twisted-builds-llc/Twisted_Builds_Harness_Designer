@@ -112,6 +112,8 @@ Loading fails with a message if:
   `includes` / `accessories` below.
 - `twistTakeUpPercent` (schema 4, default 5): extra length for the twist of a built twisted
   cable's conductors, as a percentage of each conductor's run (an approximate default).
+- `maxIdents` (v0.1.4, optional, default 3, 1 to 99, #29): the most ident markers wanted on a
+  wire end. Ends with more are listed in Problems; nothing is removed.
 - `lengthRoundingIncrementMm`: cut lengths round up to a multiple of this; 0 = off. New drawings
   get 1.5875 (1/16 in) in inches, else 1; absent = 1. Up to v0.1.2 every drawing got 1, so v0.1.3
   takes exactly 1 in an inch drawing as 1.5875 when it opens the file. No schema change.
@@ -212,6 +214,11 @@ Loading fails with a message if:
 - `circuitId` (schema 3): the circuit number printed on cut lists and pinouts. New wires
   get `C` + the next number (three digits or more); it is free text and may be edited.
   Duplicates load fine and are reported in the Problems panel.
+- `identA` / `identB` (v0.1.4, optional, #29; no schema bump): the ident markers on each end,
+  as a string of digits, one marker per digit, the one nearest the connector first: `"012"`.
+  `identA` is written only when not empty. `identB` is written only when end B has its own
+  markers (`""` = none); without it end B has the same as end A. Older versions ignore both
+  and keep them on save.
 - `conductorKind`: written as `single` by schemas 1-3; no longer written, ignored on read.
 - `factory` (schema 3, optional, default `false`, written only when `true`): the wire is part
   of an existing (factory) harness: drawn dashed, left out of the BOM, cut list and pinouts.
@@ -622,6 +629,31 @@ with new ids; embedded parts the user's libraries lack are added to the drawing'
   larger than its expanded diameter or smaller than its recovered one (2 % allowance), and
   when `connectors` is not empty and does not list the connector's housing.
 
+### Ident markers (`identParts`; v0.1.4, #29)
+
+```json
+{
+  "identParts": [
+    {
+      "approximate": false, "color": "RED", "description": "Ident marker 2", "digit": 2,
+      "family": "Example kit", "manufacturer": "Example Co", "partNumber": "EXAMPLE-I2",
+      "size": "1/8 in", "wireMaxMm": 2.1, "wireMinMm": 1.4
+    }
+  ]
+}
+```
+
+(Example values for the format only; none are shipped.)
+
+- Optional; written only when the library has some. No schema bump: older versions ignore the
+  key, and an older version that saves the user library drops it.
+- Identified by `digit` and `partNumber` together, so one kit number may cover several digits.
+- `digit`: 0 to 9, required. `color`: a color code or `#rrggbb`; empty = the digit's usual
+  color (0 BLK, 1 BRN, 2 RED, 3 ORN, 4 YEL, 5 GRN, 6 BLU, 7 VIO, 8 GRY, 9 WHT).
+- `wireMinMm` / `wireMaxMm`: the insulation diameters it goes on, both optional. A wire's marker
+  is the first one listed for its digit whose range takes the wire.
+- Markers used by the harness are embedded on save.
+
 ## `bom.json`
 
 Only the rows the user adds by hand are stored; wire, sleeving and part lines are generated
@@ -695,15 +727,16 @@ semicolon separated, quotes allowed, UTF-8. *Save CSV Template...* writes an exa
 
 | Column | Used for | Value |
 |---|---|---|
-| Type | all (required) | `housing`, `terminal`, `seal` or `plug` |
+| Type | all (required) | `housing`, `terminal`, `seal`, `plug`, `boot` or `ident` |
 | Part number | all (required) | replaces a library entry with the same number (and kind) |
 | Manufacturer, Description | all | text |
 | Family, Contacts | housings | text; `male`/`pins`, `female`/`sockets` or `none` |
 | Cavities | housings (required) | label pattern: `1-12`, `A1-A8, B1-B8` |
 | Terminals, Seals, Plugs | housings | part numbers separated by `;` or `,` |
 | Wire from, Wire to | terminals | `20 AWG`, `0.5 mm2`; no unit = AWG |
-| Insulation min, Insulation max | terminals, seals | outer diameter in mm |
+| Insulation min, Insulation max | terminals, seals, ident markers | outer diameter in mm |
 | Crimper, Locator, Extraction tool, Insertion tool | terminals, seals, plugs | text (v0.1.4). Left empty, a replaced part keeps the tools it has |
+| Digit, Color, Size | ident markers | the digit, 0 to 9 (required); a color code such as `RED`; text (v0.1.4) |
 | Boot kind | boots | `straight` (default), `45`, `90`, `t`, `y`, `multi-leg` or `inline` |
 | Material, Adhesive | boots | text |
 | Openings | boots | `label expanded/recovered` per opening in mm, separated by `;`, connector end first: `A 25.4/11.4; B 12.7/4.3`; sizes may be left out (`A; B`) |

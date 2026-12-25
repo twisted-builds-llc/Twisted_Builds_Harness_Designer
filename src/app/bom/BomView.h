@@ -14,6 +14,7 @@ namespace tbh::app {
 
 class CheckBoxDelegate;
 class Document;
+class IdentDelegate;
 class WireColorDelegate;
 
 // The BOM tab: generated live from the model, one table per section, editable "other
@@ -99,6 +100,7 @@ private:
     QTableWidget *m_parts;
     QTableWidget *m_extras;
     WireColorDelegate *m_colorDelegate;
+    IdentDelegate *m_identDelegate;
     CheckBoxDelegate *m_checkDelegate;
     preferences::WireColorDisplay m_colorDisplay;
     TextSizeSetting m_textSizeSetting = TextSizeSetting::MainWindow;

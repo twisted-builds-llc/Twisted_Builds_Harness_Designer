@@ -42,6 +42,10 @@ struct CutLine
     // Notes of the pins it ends on (pin table Notes), each as "<end>: <note>", end A first
     // (Phase 11, #12): printed and exported in the cut list's Note column.
     QStringList pinNotes;
+    // #29: the ident markers on each end (calc::identMarkers()), as digits and as their color
+    // codes, nearest the connector first.
+    QString identsA, identsB;
+    QStringList identColorsA, identColorsB;
 };
 
 // #16 (D12-5 a): a wire that comes with a pre-made part, not cut: what to check, and for
@@ -129,7 +133,7 @@ struct SpliceCoveringLine
 
 // Accessory: a housing's wedgelock, TPA, CPA... (ConnectorPart::accessories).
 // Premade (#16): a pigtail or patch cord bought as one part, listed first.
-enum class PartCategory { Premade, Connector, Backshell, Boot, Accessory, Terminal, Seal, CavityPlug, Splice, Label, Tie };
+enum class PartCategory { Premade, Connector, Backshell, Boot, Accessory, Terminal, Seal, CavityPlug, Splice, IdentMarker, Label, Tie };
 
 // Parts counted from connectors, pins and wire ends. An empty part number groups the
 // items that lack one; those lines are flagged in the UI.

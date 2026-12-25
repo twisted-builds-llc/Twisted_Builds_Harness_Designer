@@ -93,6 +93,14 @@ PreferencesDialog::PreferencesDialog(QWidget *parent, const Library *library)
     m_newWireSpacing->setToolTip(tr("A wire you draw on the schematic whose vertical part would lie on another "
                                     "wire's is moved over by this much. Wires already drawn do not move."));
     form->addRow(tr("Space &new schematic wires apart (grid steps):"), m_newWireSpacing);
+    m_maxIdents = new QSpinBox(this); // #29
+    m_maxIdents->setRange(1, kMaxIdentsPerEnd);
+    m_maxIdents->setValue(preferences::maxIdents());
+    m_maxIdents->setAccessibleName(tr("Ident markers per wire end in new harnesses"));
+    m_maxIdents->setToolTip(tr("The most ident markers (colored sleeves that spell the circuit number) one end of a "
+                               "wire may have, in harnesses you start from now on. Change it for the open harness "
+                               "in its Properties, with nothing selected."));
+    form->addRow(tr("&Ident markers per wire end (new harnesses):"), m_maxIdents);
 
     // The Printing tab: BOM tables, table columns and the printed title block.
     QFormLayout *general = form;
@@ -250,6 +258,7 @@ void PreferencesDialog::accept()
     preferences::setAlwaysShowPanels(m_alwaysShowPanels->isChecked());
     preferences::setCheckParts(m_checkParts->isChecked());
     preferences::setNewWireSpacing(m_newWireSpacing->value());
+    preferences::setMaxIdents(m_maxIdents->value());
     preferences::setNewSpliceCovering(m_spliceCovering->covering());
     preferences::setSlackWarning(m_slackWarning->isChecked());
     preferences::setSlackPercent(m_slackPercent->value());

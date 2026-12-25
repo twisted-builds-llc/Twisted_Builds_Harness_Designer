@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "commands/EditOps.h"
 
+#include "calc/Idents.h"
 #include "calc/WireLength.h"
 #include "commands/EntityCommands.h"
 #include "commands/HarnessCommands.h"
@@ -368,7 +369,7 @@ std::unique_ptr<QUndoCommand> pasteFragment(HarnessModel *model, Harness fragmen
     }
     int circuitNumber = nextCircuitNumber(model->harness());
     for (Wire &w : fragment.wires) {
-        w.circuitId = circuitIdForNumber(circuitNumber++); // pasted wires are new circuits
+        calc::changeCircuitId(w, circuitIdForNumber(circuitNumber++)); // pasted wires are new circuits
         Placements p = placementsOf(EntityKind::Wire, w.id);
         new AddEntityCommand<Wire>(model, std::move(w), std::move(p), {}, macro.get());
     }
@@ -855,7 +856,11 @@ std::unique_ptr<QUndoCommand> cutWire(HarnessModel *model, const QString &wireId
     first.trimToMm.reset();
     Wire second = first;
     second.id = newId();
-    second.circuitId = nextCircuitId(h);
+    // #29: the markers of each outer end stay with it; both ends of a piece match.
+    second.identA = calc::wireIdents(*current, true);
+    first.identB.reset();
+    second.identB.reset();
+    calc::changeCircuitId(second, nextCircuitId(h));
     second.endA = FreeEndRef{endB.id};
     second.endB = current->endB;
     second.leadB = current->leadB;
@@ -1382,6 +1387,9 @@ Library missingParts(const Library &assembly, const Library &library)
     for (const BootPart &p : assembly.bootParts)
         if (!library.bootPart(p.partNumber))
             missing.bootParts.push_back(p);
+    for (const IdentPart &p : assembly.identParts)
+        if (!library.identPart(p.digit, p.partNumber))
+            missing.identParts.push_back(p);
     return missing;
 }
 

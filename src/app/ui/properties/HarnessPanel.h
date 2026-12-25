@@ -12,6 +12,7 @@ class QDoubleSpinBox;
 class QLabel;
 class QLineEdit;
 class QPushButton;
+class QSpinBox;
 
 namespace tbh::app {
 
@@ -51,6 +52,7 @@ private:
     QDoubleSpinBox *m_wasteSleeving;
     QDoubleSpinBox *m_packing;
     QDoubleSpinBox *m_sleevingMargin;
+    QSpinBox *m_maxIdents = nullptr; // #29
     std::map<EndType, QLineEdit *> m_allowances;
     std::vector<QLabel *> m_unitLabels;
 };

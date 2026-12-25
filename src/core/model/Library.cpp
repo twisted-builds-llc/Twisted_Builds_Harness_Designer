@@ -2,6 +2,7 @@
 #include "model/Library.h"
 
 #include "calc/Bundle.h"
+#include "calc/Idents.h"
 
 #include "model/PinLabels.h"
 
@@ -101,6 +102,30 @@ const BootPart *Library::bootPart(const QString &partNumber) const
     return nullptr;
 }
 
+const IdentPart *Library::identPart(int digit, const QString &partNumber) const
+{
+    if (partNumber.trimmed().isEmpty())
+        return nullptr;
+    for (const IdentPart &p : identParts) {
+        if (p.digit == digit && p.partNumber == partNumber.trimmed())
+            return &p;
+    }
+    return nullptr;
+}
+
+QString identPartProblem(const IdentPart &part)
+{
+    if (part.partNumber.trimmed().isEmpty())
+        return Tr::tr("An ident marker needs a part number.");
+    if (part.digit < 0 || part.digit > 9)
+        return Tr::tr("Ident marker %1: the digit must be 0 to 9.").arg(part.partNumber);
+    if ((part.wireMinMm && *part.wireMinMm <= 0) || (part.wireMaxMm && *part.wireMaxMm <= 0))
+        return Tr::tr("Ident marker %1: diameters must be positive.").arg(part.partNumber);
+    if (part.wireMinMm && part.wireMaxMm && *part.wireMinMm > *part.wireMaxMm)
+        return Tr::tr("Ident marker %1: the smallest wire is larger than the largest one.").arg(part.partNumber);
+    return {};
+}
+
 int bootOpeningCount(BootKind kind, bool *exact)
 {
     if (exact)
@@ -179,6 +204,10 @@ Library mergeLibraries(const Library &user, const Library &embedded)
         if (!user.bootPart(p.partNumber))
             merged.bootParts.push_back(p);
     }
+    for (const IdentPart &p : embedded.identParts) {
+        if (!user.identPart(p.digit, p.partNumber))
+            merged.identParts.push_back(p);
+    }
     return merged;
 }
 
@@ -224,6 +253,8 @@ Library applyLibraryEdits(const Library &base, const Library &mine, const Librar
     result.pinParts = applyEdits(base.pinParts, mine.pinParts, theirs.pinParts,
                                  [](const PinPart &p) { return std::pair(p.kind, p.partNumber); });
     result.bootParts = applyEdits(base.bootParts, mine.bootParts, theirs.bootParts, partNumber);
+    result.identParts = applyEdits(base.identParts, mine.identParts, theirs.identParts,
+                                   [](const IdentPart &p) { return std::pair(p.digit, p.partNumber); });
     return result;
 }
 
@@ -451,6 +482,16 @@ Library usedLibraryEntries(const Harness &harness, const Library &library)
     for (const BootPart &p : library.bootParts) {
         if (boots.contains(p.partNumber))
             used.bootParts.push_back(p);
+    }
+    QSet<const IdentPart *> idents;
+    for (const Wire &w : harness.wires)
+        for (const bool endB : {false, true})
+            for (const calc::IdentMarker &marker : calc::identMarkers(library, w, calc::wireIdents(w, endB)))
+                if (marker.part)
+                    idents.insert(marker.part);
+    for (const IdentPart &p : library.identParts) {
+        if (idents.contains(&p))
+            used.identParts.push_back(p);
     }
     for (const WireType &t : library.wireTypes) {
         if (wireTypes.contains(t.id))

@@ -244,12 +244,12 @@ private slots:
         // Ticking a routed wire stores its cut length; not on the undo stack.
         int routed = -1;
         for (int r = 0; r < 5 && routed < 0; ++r) {
-            if (!cut->item(r, 10)->text().isEmpty())
+            if (!cut->item(r, 11)->text().isEmpty())
                 routed = r;
         }
         QVERIFY(routed >= 0);
         const QString wireId = cut->item(routed, 0)->data(Qt::UserRole).toString();
-        const double lengthMm = cut->item(routed, 10)->data(Qt::UserRole).toDouble();
+        const double lengthMm = cut->item(routed, 11)->data(Qt::UserRole).toDouble();
         cut->item(routed, 0)->setCheckState(Qt::Checked);
         QVERIFY(document.model()->cutMark(wireId));
         QCOMPARE(document.model()->cutMark(wireId)->cutMm, std::optional(lengthMm));

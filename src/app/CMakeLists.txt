@@ -34,6 +34,7 @@ add_library(tbh_app_lib STATIC
     ui/Format.h ui/Format.cpp
     ui/LengthFeedback.h ui/LengthFeedback.cpp
     ui/HelpDialog.h ui/HelpDialog.cpp
+    ui/IdentStrip.h ui/IdentStrip.cpp
     ui/ExportOptionsDialog.h ui/ExportOptionsDialog.cpp
     ui/FileFolders.h ui/FileFolders.cpp
     ui/PartImage.h ui/PartImage.cpp

@@ -131,4 +131,30 @@ private:
     QLabel *m_message;
 };
 
+// Ident markers (#29): one table, a row for each digit's marker.
+class IdentPartsPage : public QWidget
+{
+    Q_OBJECT
+
+public:
+    enum Column { Digit, PartNumber, Manufacturer, Family, Description, Color, Size, WireMin, WireMax, Approximate,
+                  ColumnCount };
+
+    explicit IdentPartsPage(QWidget *parent = nullptr);
+
+    void load(const std::vector<IdentPart> &parts);
+    bool store(std::vector<IdentPart> *parts, QString *error);
+
+private:
+    // `loaded`: index in m_loaded the row starts from, -1 for a new part.
+    void addRow(const IdentPart &part, int loaded);
+    // Ten new rows, 0 to 9, with the current row's maker, family, size and wire range.
+    void addSet();
+    void applyFilter();
+
+    std::vector<IdentPart> m_loaded;
+    QLineEdit *m_filter;
+    QTableWidget *m_table;
+};
+
 } // namespace tbh::app

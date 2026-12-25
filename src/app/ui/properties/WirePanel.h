@@ -21,6 +21,7 @@ namespace tbh::app {
 class Document;
 class FreeEndEditor;
 class GaugeEditor;
+class IdentStrip;
 class WireColorCombo;
 
 // Properties of one or more wires. With several wires selected, color, stripe, gauge and
@@ -76,6 +77,14 @@ private:
     QWidget *m_suppliedRow = nullptr;
     QLabel *m_suppliedBy = nullptr;
     QPushButton *m_detach = nullptr;
+    // #29 ident markers.
+    void commitIdents(QLineEdit *edit, bool endB);
+    void refreshIdents(const std::vector<Wire> &wires);
+    QLineEdit *m_identA;
+    QPushButton *m_fillIdents;
+    QCheckBox *m_identsDiffer; // end B has its own
+    QLineEdit *m_identB;
+    IdentStrip *m_identStrip;
     QCheckBox *m_factory;
     EndEditor m_endA;
     EndEditor m_endB;

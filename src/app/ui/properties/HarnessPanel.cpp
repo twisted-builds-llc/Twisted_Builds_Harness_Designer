@@ -14,6 +14,7 @@
 
 #include <QComboBox>
 #include <QDoubleSpinBox>
+#include <QSpinBox>
 #include <QFormLayout>
 #include <QGroupBox>
 #include <QHBoxLayout>
@@ -136,17 +137,29 @@ HarnessPanel::HarnessPanel(Document *document, QWidget *parent)
     bomForm->addRow(tr("Bundle packing factor:"), m_packing);
     bomForm->addRow(tr("Sleeving size margin:"), m_sleevingMargin);
 
+    auto *idents = new QGroupBox(tr("Ident markers"), this);
+    auto *identsForm = new QFormLayout(idents);
+    m_maxIdents = new QSpinBox(this);
+    m_maxIdents->setRange(1, kMaxIdentsPerEnd);
+    m_maxIdents->setKeyboardTracking(false);
+    m_maxIdents->setToolTip(tr("The most ident markers (colored sleeves that spell the circuit number) one end of a "
+                               "wire may have in this harness. Lowering it takes no markers off: wire ends over it "
+                               "are listed in Problems."));
+    identsForm->addRow(tr("Most per wire end:"), m_maxIdents);
+
     auto *layout = new QVBoxLayout(this);
     layout->addLayout(info);
     layout->addWidget(lengths);
     layout->addWidget(allowances);
     layout->addWidget(bom);
+    layout->addWidget(idents);
     layout->addStretch();
 
     for (QLineEdit *edit : {m_name, m_partNumber, m_revision, m_author, m_copyrightOwner})
         connect(edit, &QLineEdit::editingFinished, this, &HarnessPanel::commitInfo);
     connect(m_units, &QComboBox::activated, this, &HarnessPanel::commitInfo);
     m_description->onCommit = [this] { commitInfo(); };
+    connect(m_maxIdents, &QSpinBox::valueChanged, this, &HarnessPanel::commitSettings);
     connect(m_rounding, &QLineEdit::editingFinished, this, &HarnessPanel::commitSettings);
     for (QDoubleSpinBox *spin : {m_serviceLoop, m_twistTakeUp, m_wasteWire, m_wasteSleeving, m_packing, m_sleevingMargin})
         connect(spin, &QDoubleSpinBox::valueChanged, this, &HarnessPanel::commitSettings);
@@ -186,6 +199,10 @@ void HarnessPanel::refresh()
     m_wasteSleeving->setValue(s.wasteFactorSleevingPercent);
     m_packing->setValue(s.packingFactor);
     m_sleevingMargin->setValue(s.sleevingDiameterMarginPercent);
+    {
+        const QSignalBlocker block(m_maxIdents);
+        m_maxIdents->setValue(s.maxIdents);
+    }
     for (const auto &[type, edit] : m_allowances) {
         const auto it = s.stripAllowanceMm.find(type);
         edit->setText(formatLength(it == s.stripAllowanceMm.end() ? 0.0 : it->second, info.units, false));
@@ -246,6 +263,7 @@ void HarnessPanel::commitSettings()
     s.wasteFactorSleevingPercent = m_wasteSleeving->value();
     s.packingFactor = m_packing->value();
     s.sleevingDiameterMarginPercent = m_sleevingMargin->value();
+    s.maxIdents = m_maxIdents->value();
 
     // Keep stored values when the displayed text was not edited (avoids unit round-off).
     auto readLength = [&](QLineEdit *edit, double storedMm) -> std::optional<double> {

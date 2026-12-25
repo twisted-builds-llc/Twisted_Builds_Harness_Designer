@@ -202,7 +202,10 @@ struct Problem
         IncompletePremade, // itemId: a connector or wire that is left
         // Two connectors, or two splices, with the same label: "Wired to" and the build sheets
         // name them by label. A warning, on the later ones.
-        DuplicateLabel // itemId: the connector or splice
+        DuplicateLabel, // itemId: the connector or splice
+        // #29: a wire end with more ident markers than the harness allows
+        // (Settings::maxIdents). A warning.
+        TooManyIdents // itemId: the wire
     };
     Kind kind;
     QString itemId; // wire, segment, connector, free end or cable id

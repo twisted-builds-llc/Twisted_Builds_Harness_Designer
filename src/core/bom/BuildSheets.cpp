@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "bom/BuildSheets.h"
 
+#include "calc/Idents.h"
 #include "model/Queries.h"
 
 #include <QCoreApplication>
@@ -37,6 +38,7 @@ PinoutRow wireRow(const Harness &harness, const Wire &wire, bool atEndA)
     row.baseColor = wire.baseColor;
     row.stripeColor = wire.stripeColor;
     row.gauge = wire.gauge;
+    row.idents = calc::wireIdents(wire, !atEndA);
     row.otherEnd = describeWireEnd(harness, atEndA ? wire.endB : wire.endA);
     for (const Cable *cable : cablesOfWire(harness, wire.id)) {
         row.cables.append(cable->label);

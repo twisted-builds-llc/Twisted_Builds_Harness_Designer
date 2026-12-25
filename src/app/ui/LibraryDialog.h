@@ -18,6 +18,7 @@ namespace tbh::app {
 class ConnectorPartsPage;
 class PinPartsPage;
 class BootPartsPage;
+class IdentPartsPage;
 
 // Edits the user's parts library: wire types with outer diameter per gauge, the sleeving
 // catalog, connector housings, and terminals, seals and plugs. Edited entries lose their
@@ -76,9 +77,10 @@ private:
     ConnectorPartsPage *m_connectorParts;
     PinPartsPage *m_pinParts;
     BootPartsPage *m_bootParts;
+    IdentPartsPage *m_identParts;
     QTabWidget *m_tabs;
 
-    using OtherEntry = std::variant<WireType, Sleeving, ConnectorPart, PinPart, BootPart>;
+    using OtherEntry = std::variant<WireType, Sleeving, ConnectorPart, PinPart, BootPart, IdentPart>;
     void addOtherRow(const OtherEntry &entry, const QString &library);
     // Takes the edits on every tab into m_library; false (with the reason) if one is invalid.
     bool storeAll(QString *error);

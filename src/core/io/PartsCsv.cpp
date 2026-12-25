@@ -293,6 +293,34 @@ PartsCsv readPartsCsv(const QByteArray &data)
                     [](const BootPart &a, const BootPart &b) { return a.partNumber == b.partNumber; });
             continue;
         }
+        if (type == u"ident" || type == u"ident marker") {
+            IdentPart ident;
+            ident.partNumber = partNumber;
+            ident.manufacturer = cell("manufacturer");
+            ident.family = cell("family");
+            ident.description = cell("description");
+            ident.color = cell("color");
+            ident.size = cell("size");
+            bool ok = false;
+            ident.digit = cell("digit").toInt(&ok);
+            if (!ok || ident.digit < 0 || ident.digit > 9) {
+                problem(Tr::tr("%1: the digit must be 0 to 9.").arg(partNumber));
+                continue;
+            }
+            if (!readDiameter(cell("insulationmin"), &ident.wireMinMm)
+                || !readDiameter(cell("insulationmax"), &ident.wireMaxMm)) {
+                problem(Tr::tr("%1: insulation diameters must be positive numbers in millimeters.").arg(partNumber));
+                continue;
+            }
+            if (const QString error = identPartProblem(ident); !error.isEmpty()) {
+                problem(error);
+                continue;
+            }
+            putLast(result.identParts, std::move(ident), [](const IdentPart &a, const IdentPart &b) {
+                return a.digit == b.digit && a.partNumber == b.partNumber;
+            });
+            continue;
+        }
         PinPart part;
         if (type == u"terminal" || type == u"contact")
             part.kind = PinPartKind::Terminal;
@@ -301,7 +329,7 @@ PartsCsv readPartsCsv(const QByteArray &data)
         else if (type == u"plug" || type == u"cavity plug" || type == u"blind plug")
             part.kind = PinPartKind::Plug;
         else {
-            problem(Tr::tr("%1: type \"%2\" is not housing, terminal, seal, plug or boot.").arg(partNumber, cell("type")));
+            problem(Tr::tr("%1: type \"%2\" is not housing, terminal, seal, plug, boot or ident.").arg(partNumber, cell("type")));
             continue;
         }
         part.partNumber = partNumber;
@@ -343,7 +371,7 @@ QByteArray partsCsvTemplate()
     return QByteArrayLiteral(
         "Type,Part number,Manufacturer,Description,Family,Contacts,Cavities,Terminals,Seals,Plugs,"
         "Wire from,Wire to,Insulation min (mm),Insulation max (mm),Boot kind,Material,Adhesive,Openings,"
-        "Fits connectors,Contact size,Accessories,Crimper,Locator,Extraction tool,Insertion tool\r\n"
+        "Fits connectors,Contact size,Accessories,Crimper,Locator,Extraction tool,Insertion tool,Digit,Color,Size\r\n"
         "housing,EXAMPLE-H4,Example Co,4-way plug,Example series,female,1-4,EXAMPLE-T1;EXAMPLE-T2,"
         "EXAMPLE-S1,EXAMPLE-P1,,,,,,,,,,16: 1-2; 12: 3-4,Wedgelock: EXAMPLE-W4; TPA: EXAMPLE-TPA x2\r\n"
         "terminal,EXAMPLE-T1,Example Co,Socket,,,,,,,20 AWG / 0.5 mm2,16 AWG / 1.5 mm2,1.4,3.0,,,,,,16,,EXAMPLE-CRIMPER,EXAMPLE-LOCATOR,EXAMPLE-EXTRACTOR,\r\n"
@@ -351,7 +379,8 @@ QByteArray partsCsvTemplate()
         "seal,EXAMPLE-S1,Example Co,Wire seal,,,,,,,,,1.4,2.1,,,,,,\r\n"
         "plug,EXAMPLE-P1,Example Co,Cavity plug,,,,,,,,,,,,,,,,\r\n"
         "boot,EXAMPLE-B1,Example Co,Straight boot,Example boots,,,,,,,,,,straight,Polyolefin,none,"
-        "A 25.4/11.4; B 12.7/4.3,EXAMPLE-H4,\r\n");
+        "A 25.4/11.4; B 12.7/4.3,EXAMPLE-H4,\r\n"
+        "ident,EXAMPLE-I2,Example Co,Ident marker 2,Example kit,,,,,,,,1.4,2.1,,,,,,,,,,,,2,RED,1/8 in\r\n");
 }
 
 void mergeImportedParts(Library &library, const PartsCsv &imported, int *added, int *replaced)
@@ -373,6 +402,13 @@ void mergeImportedParts(Library &library, const PartsCsv &imported, int *added, 
         ++(exists ? *replaced : *added);
         putLast(library.bootParts, part,
                 [](const BootPart &a, const BootPart &b) { return a.partNumber == b.partNumber; });
+    }
+    for (const IdentPart &part : imported.identParts) {
+        const bool exists = library.identPart(part.digit, part.partNumber);
+        ++(exists ? *replaced : *added);
+        putLast(library.identParts, part, [](const IdentPart &a, const IdentPart &b) {
+            return a.digit == b.digit && a.partNumber == b.partNumber;
+        });
     }
     for (const PinPart &part : imported.pinParts) {
         const bool exists = library.pinPart(part.kind, part.partNumber);

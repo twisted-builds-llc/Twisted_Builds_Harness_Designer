@@ -684,7 +684,7 @@ void MainWindow::createDocks()
                         selection.freeEnds.insert(id);
                     showEditor(m_schematic);
                 } else if (kind == calc::Problem::Kind::UnroutedWire
-                    || kind == calc::Problem::Kind::DuplicateCircuitId
+                    || kind == calc::Problem::Kind::DuplicateCircuitId || kind == calc::Problem::Kind::TooManyIdents
                     || kind == calc::Problem::Kind::SuppliedTooShort || kind == calc::Problem::Kind::SuppliedSlack) {
                     selection.wires.insert(id);
                     showEditor(m_schematic);

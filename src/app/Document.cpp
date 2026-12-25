@@ -32,6 +32,7 @@ void Document::newHarness()
     harness.info.name = tr("Untitled harness");
     harness.info.units = preferences::defaultUnits();
     harness.settings.lengthRoundingIncrementMm = calc::standardRoundingMm(harness.info.units);
+    harness.settings.maxIdents = preferences::maxIdents();
     harness.createdAt = QDateTime::currentDateTimeUtc();
     m_undoStack.clear();
     m_model.reset(std::move(harness));

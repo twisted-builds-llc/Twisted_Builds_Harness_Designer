@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "ui/LibraryPartsPages.h"
 
+#include "bom/WireColorDelegate.h"
+#include "calc/Idents.h"
 #include "model/Library.h"
 #include "model/PinLabels.h"
 #include "model/Queries.h"
 #include "ui/FileFolders.h"
 #include "ui/PartImage.h"
 #include "ui/TableColumns.h"
+#include "ui/WireColors.h"
 #include "ui/properties/PanelWidgets.h"
 
 #include <QClipboard>
@@ -943,6 +946,212 @@ bool BootPartsPage::store(std::vector<BootPart> *parts, QString *error)
         seen.insert(p.partNumber);
     }
     *parts = m_parts;
+    return true;
+}
+
+// ---- IdentPartsPage ---------------------------------------------------------------
+
+IdentPartsPage::IdentPartsPage(QWidget *parent)
+    : QWidget(parent)
+    , m_filter(new QLineEdit(this))
+    , m_table(new QTableWidget(0, ColumnCount, this))
+{
+    auto *notice = new QLabel(tr("Ident markers are small colored heat shrink sleeves that spell a wire's circuit "
+                                 "number, one color for each digit. The first marker listed for a digit that takes "
+                                 "the wire is used. A digit without one shows its usual color (MIL-STD-681) and no "
+                                 "part number."),
+                              this);
+    notice->setWordWrap(true);
+    m_filter->setPlaceholderText(tr("Filter by part number, family, maker..."));
+    m_filter->setClearButtonEnabled(true);
+    m_filter->setAccessibleName(tr("Filter ident markers"));
+    m_table->setObjectName(u"identParts"_s);
+    m_table->setAccessibleName(tr("Ident markers"));
+    m_table->setHorizontalHeaderLabels({tr("Digit"), tr("Part number"), tr("Manufacturer"), tr("Family"),
+                                        tr("Description"), tr("Color"), tr("Size"), tr("Wire Ø min (mm)"),
+                                        tr("Wire Ø max (mm)"), QString()});
+    m_table->horizontalHeaderItem(Color)->setToolTip(tr("Color code such as RED, or #rrggbb. Empty: the usual color "
+                                                        "of the digit."));
+    for (int column : {WireMin, WireMax})
+        m_table->horizontalHeaderItem(column)->setToolTip(tr("Insulation outer diameters the marker goes on. Empty: "
+                                                             "no limit."));
+    m_table->horizontalHeader()->setSectionResizeMode(Description, QHeaderView::Stretch);
+    m_table->verticalHeader()->hide();
+    m_table->setSelectionBehavior(QAbstractItemView::SelectRows);
+    m_table->setItemDelegateForColumn(Color, new WireColorDelegate(this));
+    TableColumns *columns = TableColumns::install(
+        m_table, u"library/identParts"_s,
+        {u"digit"_s, u"partNumber"_s, u"manufacturer"_s, u"family"_s, u"description"_s, u"color"_s, u"size"_s,
+         u"wireMin"_s, u"wireMax"_s, u"approximate"_s});
+    columns->setMenuName(Approximate, tr("Approximate"));
+    sortOnHeaderClick(m_table);
+
+    auto *add = new QPushButton(tr("Add"), this);
+    auto *set = new QPushButton(tr("Add Set 0-9"), this);
+    set->setObjectName(u"addIdentSet"_s);
+    set->setToolTip(tr("Add ten markers, one for each digit, with the maker, family, size and wire range of the "
+                       "selected one. Then type their part numbers."));
+    auto *remove = new QPushButton(tr("Remove"), this);
+    auto *buttons = new QHBoxLayout;
+    buttons->addWidget(add);
+    buttons->addWidget(set);
+    buttons->addWidget(remove);
+    buttons->addStretch();
+    auto *layout = new QVBoxLayout(this);
+    layout->addWidget(notice);
+    layout->addWidget(m_filter);
+    layout->addWidget(m_table, 1);
+    layout->addLayout(buttons);
+
+    connect(m_filter, &QLineEdit::textChanged, this, &IdentPartsPage::applyFilter);
+    // The swatch beside a color follows what is typed.
+    connect(m_table, &QTableWidget::itemChanged, this, [this](QTableWidgetItem *item) {
+        if (item->column() != Color || item->data(kWireBaseColorRole).toString() == item->text().trimmed())
+            return;
+        item->setData(kWireBaseColorRole, item->text().trimmed());
+    });
+    connect(add, &QPushButton::clicked, this, [this] {
+        m_filter->clear();
+        IdentPart part;
+        part.partNumber = tr("NEW-IDENT");
+        part.color = calc::defaultIdentColor(0);
+        addRow(part, -1);
+        m_table->setCurrentCell(m_table->rowCount() - 1, PartNumber);
+        m_table->scrollToBottom();
+        m_table->editItem(m_table->item(m_table->rowCount() - 1, PartNumber));
+    });
+    connect(set, &QPushButton::clicked, this, &IdentPartsPage::addSet);
+    connect(remove, &QPushButton::clicked, this, [this] {
+        QList<int> rows;
+        for (const QModelIndex &index : m_table->selectionModel()->selectedRows())
+            rows << index.row();
+        std::sort(rows.begin(), rows.end(), std::greater<>());
+        for (int row : rows)
+            m_table->removeRow(row);
+    });
+}
+
+void IdentPartsPage::addSet()
+{
+    m_filter->clear();
+    const int from = m_table->currentRow();
+    auto copy = [&](int column) { return from < 0 ? QString() : m_table->item(from, column)->text(); };
+    const QStringList copied{copy(Manufacturer), copy(Family), copy(Size), copy(WireMin), copy(WireMax)};
+    const int first = m_table->rowCount();
+    for (int digit = 0; digit <= 9; ++digit) {
+        IdentPart part;
+        part.digit = digit;
+        part.partNumber = tr("NEW-IDENT-%1").arg(digit);
+        part.color = calc::defaultIdentColor(digit);
+        part.manufacturer = copied[0];
+        part.family = copied[1];
+        part.size = copied[2];
+        addRow(part, -1);
+        m_table->item(m_table->rowCount() - 1, WireMin)->setText(copied[3]);
+        m_table->item(m_table->rowCount() - 1, WireMax)->setText(copied[4]);
+    }
+    // Room for the swatches and codes; never narrower than the user set it.
+    m_table->setColumnWidth(Color, std::max(m_table->columnWidth(Color), m_table->fontMetrics().horizontalAdvance(u'M') * 7));
+    m_table->setCurrentCell(first, PartNumber);
+    m_table->scrollToBottom();
+}
+
+void IdentPartsPage::load(const std::vector<IdentPart> &parts)
+{
+    m_loaded = parts;
+    m_table->setRowCount(0);
+    for (size_t i = 0; i < m_loaded.size(); ++i)
+        addRow(m_loaded[i], int(i));
+    applyFilter();
+    m_table->resizeColumnsToContents();
+    m_table->resizeRowsToContents();
+    TableColumns::find(m_table)->applyWidths();
+}
+
+void IdentPartsPage::addRow(const IdentPart &p, int loaded)
+{
+    const int row = m_table->rowCount();
+    m_table->insertRow(row);
+    m_table->setItem(row, Digit, new QTableWidgetItem(QString::number(p.digit)));
+    auto *partNumber = new QTableWidgetItem(p.partNumber);
+    partNumber->setData(Qt::UserRole, loaded);
+    m_table->setItem(row, PartNumber, partNumber);
+    m_table->setItem(row, Manufacturer, new QTableWidgetItem(p.manufacturer));
+    m_table->setItem(row, Family, new QTableWidgetItem(p.family));
+    m_table->setItem(row, Description, new QTableWidgetItem(p.description));
+    auto *color = new QTableWidgetItem(p.color);
+    color->setData(kWireBaseColorRole, p.color);
+    m_table->setItem(row, Color, color);
+    m_table->setItem(row, Size, new QTableWidgetItem(p.size));
+    m_table->setItem(row, WireMin, new QTableWidgetItem(number(p.wireMinMm)));
+    m_table->setItem(row, WireMax, new QTableWidgetItem(number(p.wireMaxMm)));
+    auto *approx = new QTableWidgetItem(p.approximate ? tr("approx.") : QString());
+    approx->setFlags(Qt::ItemIsEnabled);
+    m_table->setItem(row, Approximate, approx);
+}
+
+void IdentPartsPage::applyFilter()
+{
+    for (int row = 0; row < m_table->rowCount(); ++row) {
+        QStringList fields;
+        for (int column : {PartNumber, Manufacturer, Family, Description, Color, Size})
+            fields << m_table->item(row, column)->text();
+        m_table->setRowHidden(row, !matchesFilter(m_filter->text(), fields));
+    }
+}
+
+bool IdentPartsPage::store(std::vector<IdentPart> *parts, QString *error)
+{
+    std::vector<std::pair<int, IdentPart>> result; // (loaded index, part)
+    QSet<QString> seen;
+    for (int row = 0; row < m_table->rowCount(); ++row) {
+        auto text = [&](int column) { return m_table->item(row, column)->text().trimmed(); };
+        const int loaded = m_table->item(row, PartNumber)->data(Qt::UserRole).toInt();
+        IdentPart p;
+        if (loaded >= 0 && loaded < int(m_loaded.size())) {
+            p.extra = m_loaded[size_t(loaded)].extra;
+            p.approximate = m_loaded[size_t(loaded)].approximate;
+        }
+        p.partNumber = text(PartNumber);
+        p.manufacturer = text(Manufacturer);
+        p.family = text(Family);
+        p.description = text(Description);
+        p.color = text(Color);
+        p.size = text(Size);
+        bool ok = false;
+        p.digit = text(Digit).toInt(&ok);
+        if (!ok)
+            p.digit = -1; // refused below
+        if (!p.color.isEmpty() && !wireColor(p.color).isValid()) {
+            *error = tr("Ident marker %1: \"%2\" is not a color code such as RED, or #rrggbb.").arg(p.partNumber, p.color);
+            return false;
+        }
+        bool okMin = false, okMax = false;
+        p.wireMinMm = parseOptionalNumber(text(WireMin), &okMin);
+        p.wireMaxMm = parseOptionalNumber(text(WireMax), &okMax);
+        if (!okMin || !okMax) {
+            *error = tr("Ident marker %1: diameters must be positive numbers in millimeters.").arg(p.partNumber);
+            return false;
+        }
+        if (const QString problem = identPartProblem(p); !problem.isEmpty()) {
+            *error = problem;
+            return false;
+        }
+        const QString key = QString::number(p.digit) + u'/' + p.partNumber;
+        if (seen.contains(key)) {
+            *error = tr("Ident marker %1 is listed twice for digit %2.").arg(p.partNumber).arg(p.digit);
+            return false;
+        }
+        seen.insert(key);
+        result.emplace_back(loaded, std::move(p));
+    }
+    // In the library's order, whatever the rows are sorted by; added parts after, as listed.
+    std::stable_sort(result.begin(), result.end(), [](const auto &a, const auto &b) {
+        return (a.first < 0 ? INT_MAX : a.first) < (b.first < 0 ? INT_MAX : b.first);
+    });
+    parts->clear();
+    for (auto &[loaded, p] : result)
+        parts->push_back(std::move(p));
     return true;
 }
 

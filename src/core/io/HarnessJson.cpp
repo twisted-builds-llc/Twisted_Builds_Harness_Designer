@@ -10,6 +10,8 @@
 #include <QSet>
 
 #include <utility>
+#include <algorithm>
+#include <cmath>
 
 namespace tbh::io {
 
@@ -416,6 +418,14 @@ WireEnd readWireEnd(ObjectReader r)
     fail(Tr::tr("%1: unknown wire end type \"%2\".").arg(r.context(), type));
 }
 
+// #29: ident markers, as the digits they stand for.
+QString readIdents(const QString &text, const QString &context)
+{
+    if (!std::all_of(text.begin(), text.end(), [](QChar c) { return c >= u'0' && c <= u'9'; }))
+        fail(Tr::tr("%1 must be digits only.").arg(context));
+    return text;
+}
+
 Wire readWire(ObjectReader r)
 {
     Wire w;
@@ -434,6 +444,9 @@ Wire readWire(ObjectReader r)
     r.string("conductorKind"); // schema 1-3 wrote "single"; no longer used
     w.lengthOverrideMm = r.optionalNumber("lengthOverrideMm");
     w.trimToMm = r.optionalNumber("trimToMm"); // #16, per placed lead
+    w.identA = readIdents(r.string("identA"), base + QStringLiteral(".identA"));
+    if (r.has("identB"))
+        w.identB = readIdents(r.string("identB"), base + QStringLiteral(".identB"));
     w.factory = r.boolean("factory", false);
     w.leadA = r.enumValue("leadA", kWireLeads, WireLead::Auto);
     w.leadB = r.enumValue("leadB", kWireLeads, WireLead::Auto);
@@ -678,6 +691,7 @@ Settings readSettings(ObjectReader r)
     s.sleevingDiameterMarginPercent =
         r.number("sleevingDiameterMarginPercent", s.sleevingDiameterMarginPercent);
     s.twistTakeUpPercent = r.number("twistTakeUpPercent", s.twistTakeUpPercent);
+    s.maxIdents = int(std::clamp(r.number("maxIdents", s.maxIdents), 1.0, double(kMaxIdentsPerEnd)));
     s.extra = r.extra();
     return s;
 }
@@ -944,6 +958,14 @@ QJsonObject writeWire(const Wire &w)
         else
             o[key] = enumToString(kWireLeads, lead);
     }
+    if (w.identA.isEmpty())
+        o.remove(u"identA");
+    else
+        o[u"identA"] = w.identA;
+    if (w.identB)
+        o[u"identB"] = *w.identB;
+    else
+        o.remove(u"identB");
     writePremadeTag(o, w.premade);
     QJsonObject crimped;
     if (w.crimpA)
@@ -1151,6 +1173,7 @@ QJsonObject writeSettings(const Settings &s)
     o[u"lengthRoundingIncrementMm"] = s.lengthRoundingIncrementMm;
     o[u"sleevingDiameterMarginPercent"] = s.sleevingDiameterMarginPercent;
     o[u"twistTakeUpPercent"] = s.twistTakeUpPercent;
+    o[u"maxIdents"] = s.maxIdents;
     return o;
 }
 
@@ -1391,6 +1414,29 @@ Library readLibrary(ObjectReader r)
             fail(Tr::tr("Duplicate boot part number \"%1\".").arg(p.partNumber));
         library.bootParts.push_back(p);
     }
+    const QJsonArray identParts = r.array("identParts");
+    for (qsizetype i = 0; i < identParts.size(); ++i) {
+        const QString context = indexed(QStringLiteral("library.identParts"), i);
+        ObjectReader ir(requireObject(identParts[i], context), context);
+        IdentPart p;
+        p.partNumber = ir.id("partNumber").trimmed();
+        p.manufacturer = ir.string("manufacturer");
+        p.family = ir.string("family");
+        p.description = ir.string("description");
+        const double digit = ir.number("digit", 0, true);
+        if (digit < 0 || digit > 9 || digit != std::floor(digit))
+            fail(Tr::tr("%1.digit must be 0 to 9.").arg(context));
+        p.digit = int(digit);
+        p.color = ir.string("color");
+        p.size = ir.string("size");
+        p.wireMinMm = ir.optionalNumber("wireMinMm");
+        p.wireMaxMm = ir.optionalNumber("wireMaxMm");
+        p.approximate = ir.boolean("approximate", false);
+        p.extra = ir.extra();
+        if (library.identPart(p.digit, p.partNumber))
+            fail(Tr::tr("Duplicate ident marker part number \"%1\" for digit %2.").arg(p.partNumber).arg(p.digit));
+        library.identParts.push_back(p);
+    }
     const QJsonArray sleevings = r.array("sleevings");
     for (qsizetype i = 0; i < sleevings.size(); ++i) {
         const QString context = indexed(QStringLiteral("library.sleevings"), i);
@@ -1557,6 +1603,27 @@ QJsonObject writeLibrary(const Library &library)
             bootParts.append(o);
         }
         result[u"bootParts"] = bootParts;
+    }
+    // Since v0.1.4, likewise.
+    if (!library.identParts.empty()) {
+        QJsonArray identParts;
+        for (const IdentPart &p : library.identParts) {
+            QJsonObject o = p.extra;
+            o[u"partNumber"] = p.partNumber;
+            o[u"manufacturer"] = p.manufacturer;
+            o[u"family"] = p.family;
+            o[u"description"] = p.description;
+            o[u"digit"] = p.digit;
+            o[u"color"] = p.color;
+            o[u"size"] = p.size;
+            if (p.wireMinMm)
+                o[u"wireMinMm"] = *p.wireMinMm;
+            if (p.wireMaxMm)
+                o[u"wireMaxMm"] = *p.wireMaxMm;
+            o[u"approximate"] = p.approximate;
+            identParts.append(o);
+        }
+        result[u"identParts"] = identParts;
     }
     return result;
 }

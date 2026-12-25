@@ -93,6 +93,8 @@ QStringList seedEntryKeys(const Library &library)
     }
     for (const BootPart &b : library.bootParts)
         keys << u"boot:"_s + b.partNumber;
+    for (const IdentPart &p : library.identParts)
+        keys << u"ident:"_s + QString::number(p.digit) + u'/' + p.partNumber;
     return keys;
 }
 
@@ -121,6 +123,9 @@ Library withNewSeedEntries(const Library &library, const Library &seed)
     for (const BootPart &b : seed.bootParts)
         if (isNew(u"boot:"_s + b.partNumber))
             fresh.bootParts.push_back(b);
+    for (const IdentPart &p : seed.identParts)
+        if (isNew(u"ident:"_s + QString::number(p.digit) + u'/' + p.partNumber))
+            fresh.identParts.push_back(p);
     Library onePin;
     for (const PinPart &p : seed.pinParts) {
         onePin.pinParts = {p};

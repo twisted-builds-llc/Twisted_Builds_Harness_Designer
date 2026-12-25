@@ -5,9 +5,11 @@
 #include "commands/EditOps.h"
 #include "commands/EntityCommands.h"
 #include "commands/UndoBatch.h"
-#include "model/Queries.h"
 #include "calc/Bundle.h"
+#include "calc/Idents.h"
+#include "model/Queries.h"
 #include "ui/Format.h"
+#include "ui/IdentStrip.h"
 #include "ui/LengthFeedback.h"
 #include "ui/properties/ConnectionPointsBox.h"
 #include "ui/properties/PanelWidgets.h"
@@ -23,6 +25,7 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QPushButton>
+#include <QRegularExpressionValidator>
 #include <QSignalBlocker>
 #include <QVBoxLayout>
 
@@ -88,6 +91,31 @@ WirePanel::WirePanel(Document *document, QWidget *parent)
     form->addRow(m_title);
     form->addRow(tr("Circuit &ID:"), m_circuitId);
     form->addRow(tr("&Name:"), m_name);
+    // #29: ident markers, by the digits they stand for.
+    m_identA = new QLineEdit(this);
+    m_identA->setObjectName(QStringLiteral("identA"));
+    m_identA->setAccessibleName(tr("Ident markers"));
+    m_identA->setToolTip(tr("Ident markers: small colored heat shrink sleeves on the wire's ends, one for each digit "
+                            "typed here. The first is the one nearest the connector. Empty: none. How many an "
+                            "end may have is set in the harness's Properties (nothing selected)."));
+    m_fillIdents = new QPushButton(tr("From circuit ID"), this);
+    m_fillIdents->setObjectName(QStringLiteral("fillIdents"));
+    m_fillIdents->setToolTip(tr("Put the markers that spell the circuit ID on both ends, e.g. C012: 0-1-2. With "
+                                "several wires selected, each gets its own."));
+    m_identsDiffer = new QCheckBox(tr("Different markers on end B"), this);
+    m_identsDiffer->setObjectName(QStringLiteral("identsDiffer"));
+    m_identB = new QLineEdit(this);
+    m_identB->setObjectName(QStringLiteral("identB"));
+    m_identB->setAccessibleName(tr("Ident markers on end B"));
+    for (QLineEdit *edit : {m_identA, m_identB})
+        edit->setValidator(new QRegularExpressionValidator(QRegularExpression(QStringLiteral("[0-9]*")), edit));
+    m_identStrip = new IdentStrip(this);
+    auto *identLabel = new QLabel(tr("Ident &markers:"), this);
+    identLabel->setBuddy(m_identA);
+    form->addRow(identLabel, row(m_identA, m_fillIdents));
+    form->addRow(m_identsDiffer);
+    form->addRow(tr("End B:"), m_identB);
+    form->addRow(m_identStrip);
     form->addRow(tr("Color:"), row(m_base, m_baseCustom));
     form->addRow(tr("Stripe:"), row(m_stripe, m_stripeCustom));
     form->addRow(tr("Gauge:"), m_gauge);
@@ -151,7 +179,22 @@ WirePanel::WirePanel(Document *document, QWidget *parent)
                                "automatically; the Problems panel flags an ID used twice."));
     connect(m_circuitId, &QLineEdit::editingFinished, this, [this] {
         const QString id = m_circuitId->text().trimmed();
-        apply([&](Wire &w) { w.circuitId = id; }, tr("Change circuit ID"));
+        apply([&](Wire &w) { calc::changeCircuitId(w, id); }, tr("Change circuit ID"));
+    });
+    connect(m_identA, &QLineEdit::editingFinished, this, [this] { commitIdents(m_identA, false); });
+    connect(m_identB, &QLineEdit::editingFinished, this, [this] { commitIdents(m_identB, true); });
+    connect(m_fillIdents, &QPushButton::clicked, this, [this] {
+        apply([](Wire &w) { calc::fillIdents(w); }, tr("Ident markers from circuit ID"));
+    });
+    connect(m_identsDiffer, &QCheckBox::clicked, this, [this](bool on) {
+        apply([on](Wire &w) {
+            if (on)
+                w.identB = calc::wireIdents(w, true);
+            else
+                w.identB.reset();
+        }, on ? tr("Different ident markers on end B") : tr("Same ident markers on both ends"));
+        if (on)
+            m_identB->setFocus();
     });
     connect(m_name, &QLineEdit::editingFinished, this, [this] {
         const QString name = m_name->text();
@@ -245,6 +288,60 @@ WirePanel::WirePanel(Document *document, QWidget *parent)
         });
 }
 
+void WirePanel::commitIdents(QLineEdit *edit, bool endB)
+{
+    if (!edit->isModified())
+        return; // not typed in: empty for "(multiple)"
+    const QString digits = calc::identDigits(edit->text());
+    apply([&](Wire &w) {
+        if (endB)
+            w.identB = digits;
+        else
+            w.identA = digits;
+    }, endB ? tr("Set ident markers on end B") : tr("Set ident markers"));
+    edit->setModified(false);
+}
+
+void WirePanel::refreshIdents(const std::vector<Wire> &wires)
+{
+    const Wire &first = wires.front();
+    const int most = m_document->model()->harness().settings.maxIdents;
+    auto same = [&](auto getter) {
+        return std::all_of(wires.begin(), wires.end(), [&](const Wire &w) { return getter(w) == getter(first); });
+    };
+    // Typing stops at the harness's limit; markers already over it (from a long circuit ID,
+    // or a limit lowered since) show in full.
+    auto show = [&](QLineEdit *edit, bool endB) {
+        const QSignalBlocker block(edit);
+        const bool equal = same([endB](const Wire &w) { return calc::wireIdents(w, endB); });
+        const QString digits = equal ? calc::wireIdents(first, endB) : QString();
+        edit->setMaxLength(std::max(most, int(digits.size())));
+        edit->setText(digits);
+        edit->setPlaceholderText(equal ? tr("none") : tr("(multiple)"));
+    };
+    show(m_identA, false);
+    show(m_identB, true);
+    {
+        const QSignalBlocker block(m_identsDiffer);
+        if (same([](const Wire &w) { return w.identB.has_value(); })) {
+            m_identsDiffer->setTristate(false);
+            m_identsDiffer->setChecked(first.identB.has_value());
+        } else {
+            m_identsDiffer->setCheckState(Qt::PartiallyChecked);
+        }
+    }
+    m_form->setRowVisible(m_identB, m_identsDiffer->checkState() == Qt::Checked);
+    m_fillIdents->setEnabled(std::any_of(wires.begin(), wires.end(), [](const Wire &w) {
+        return !calc::identDigits(w.circuitId).isEmpty();
+    }));
+    IdentEnds ends;
+    if (wires.size() == 1)
+        ends = identEnds(m_document->model()->library(), first);
+    m_identStrip->setEnds(ends);
+    m_identStrip->setToolTip(calc::identText(ends.digitsA, ends.digitsB));
+    m_form->setRowVisible(m_identStrip, !ends.isEmpty());
+}
+
 void WirePanel::refreshLength(const std::vector<Wire> &wires)
 {
     const Harness &h = m_document->model()->harness();
@@ -313,6 +410,7 @@ void WirePanel::refresh()
     const QSignalBlocker b0(m_circuitId);
     m_circuitId->setEnabled(single);
     m_circuitId->setText(single ? first.circuitId : QString());
+    refreshIdents(wires);
     const QSignalBlocker b1(m_name), b2(m_base), b3(m_stripe), b4(m_wireType), b5(m_lengthOverride), b6(m_trimTo);
     m_title->setText(single ? describeWire(h, first) : tr("%n wires selected", nullptr, int(wires.size())));
     m_name->setEnabled(single);

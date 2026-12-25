@@ -2,6 +2,7 @@
 #include "bom/Bom.h"
 
 #include "calc/Bundle.h"
+#include "calc/Idents.h"
 #include "calc/Protection.h"
 #include "calc/WireLength.h"
 #include "model/Queries.h"
@@ -59,15 +60,26 @@ int Bom::flaggedCount() const
 
 namespace {
 
+void setIdents(CutLine &cut, const Library &library, const Wire &wire)
+{
+    for (const bool endB : {false, true}) {
+        const QString digits = calc::wireIdents(wire, endB);
+        (endB ? cut.identsB : cut.identsA) = digits;
+        for (const calc::IdentMarker &marker : calc::identMarkers(library, wire, digits))
+            (endB ? cut.identColorsB : cut.identColorsA) << marker.color;
+    }
+}
+
 // Groups part lines by (category, part number), keeping first-seen order.
 class PartCounter
 {
 public:
     // Counts `count` of the part; `reference` is listed once.
     void add(PartCategory category, const QString &partNumber, const QString &description,
-             const QString &reference, int count = 1)
+             const QString &reference, int count = 1, const QString &variant = {})
     {
-        const auto key = std::make_pair(int(category), partNumber.trimmed());
+        // `variant`: items of one part number (or of none) that still need lines of their own.
+        const auto key = std::make_tuple(int(category), partNumber.trimmed(), variant);
         auto it = m_index.find(key);
         if (it == m_index.end()) {
             it = m_index.emplace(key, m_lines.size()).first;
@@ -89,13 +101,15 @@ public:
                 return a.category < b.category;
             if (a.partNumber.isEmpty() != b.partNumber.isEmpty())
                 return b.partNumber.isEmpty();
+            if (a.category == PartCategory::IdentMarker && a.partNumber == b.partNumber)
+                return a.description < b.description; // by digit
             return a.partNumber < b.partNumber;
         });
         return std::move(m_lines);
     }
 
 private:
-    std::map<std::pair<int, QString>, size_t> m_index;
+    std::map<std::tuple<int, QString, QString>, size_t> m_index;
     std::vector<PartLine> m_lines;
 };
 
@@ -190,6 +204,7 @@ Bom buildBom(const Harness &harness, const Library &library)
         cut.segmentWithoutLength = length.status == calc::RouteStatus::SegmentWithoutLength;
         cut.cables = cableLabels.value(w.id);
         cut.shield = shields.contains(w.id);
+        setIdents(cut, library, w);
         for (const WireEnd *end : {&w.endA, &w.endB})
             if (const auto *pin = std::get_if<PinRef>(end))
                 for (const Connector &c : harness.connectors)
@@ -613,6 +628,24 @@ Bom buildBom(const Harness &harness, const Library &library)
         const PartCategory category = a.kind == AccessoryKind::Label ? PartCategory::Label : PartCategory::Tie;
         parts.add(category, a.partNumber, {}, a.text);
         partPlaces.push_back(pending(ItemPlace::Kind::Accessory, a.id, ItemPlace::Line::Part, int(category), a.partNumber));
+    }
+    // #29: one sleeve per marker, on both ends of every wire that is built.
+    for (const Wire &w : harness.wires) {
+        if (w.factory)
+            continue;
+        std::map<QString, int> perWire; // each part's reference lists the wire once
+        for (const bool endB : {false, true}) {
+            for (const calc::IdentMarker &m : calc::identMarkers(library, w, calc::wireIdents(w, endB))) {
+                const QString what = QCoreApplication::translate("tbh::bom", "Ident marker %1, %2").arg(m.digit).arg(m.color);
+                QString description = m.part && !m.part->description.isEmpty() ? m.part->description : what;
+                if (m.part && !m.part->size.isEmpty())
+                    description += QStringLiteral(", ") + m.part->size;
+                const QString number = m.part ? m.part->partNumber : QString();
+                const bool first = perWire[QString::number(m.digit) + QLatin1Char('/') + number]++ == 0;
+                parts.add(PartCategory::IdentMarker, number, description,
+                          !first ? QString() : !w.circuitId.isEmpty() ? w.circuitId : w.name, 1, QString::number(m.digit));
+            }
+        }
     }
     bom.parts = parts.take();
     for (PendingPlace &p : partPlaces) {

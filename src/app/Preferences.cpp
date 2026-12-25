@@ -13,6 +13,7 @@ namespace {
 constexpr auto kDefaultUnitsKey = "preferences/defaultUnits";
 constexpr auto kAutosaveKey = "preferences/autosaveMinutes";
 constexpr auto kNewWireSpacingKey = "preferences/newWireSpacing";
+constexpr auto kMaxIdentsKey = "preferences/maxIdents";
 constexpr auto kSpliceCoveringKindKey = "preferences/newSplice/covering";
 constexpr auto kSpliceCoveringPartKey = "preferences/newSplice/coveringPart";
 constexpr auto kSpliceCoveringTextKey = "preferences/newSplice/coveringText";
@@ -153,6 +154,18 @@ int newWireSpacing()
 void setNewWireSpacing(int steps)
 {
     QSettings().setValue(kNewWireSpacingKey, steps);
+}
+
+int maxIdents()
+{
+    bool ok = false;
+    const int count = QSettings().value(kMaxIdentsKey, Settings{}.maxIdents).toInt(&ok);
+    return ok && count >= 1 && count <= kMaxIdentsPerEnd ? count : Settings{}.maxIdents;
+}
+
+void setMaxIdents(int count)
+{
+    QSettings().setValue(kMaxIdentsKey, count);
 }
 
 PanInput panInput()
