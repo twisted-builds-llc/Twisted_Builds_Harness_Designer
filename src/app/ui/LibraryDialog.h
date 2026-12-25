@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include "io/SupplierCsv.h"
 #include "model/Harness.h"
 
 #include <QDialog>
@@ -39,6 +40,9 @@ public:
     // shows them. Returns a summary for the user (what was added, replaced and skipped), or
     // false with the reason in `summary` when nothing could be imported.
     bool importPartsCsv(const QByteArray &data, QString *summary);
+    // #7: takes `library`, this one with the parts of a supplier's file (SupplierImportDialog),
+    // and keeps those `parts` marked approximate until they are edited.
+    void takeSupplierParts(const Library &library, const std::vector<io::SupplierPart> &parts);
 
     // #7: entries of the other parts libraries (shared folders, or the personal library when
     // a folder is the one edited), shown read-only on an "Other Libraries" tab with the

@@ -49,7 +49,7 @@ Harness numbered()
 {
     Harness h = bomSample();
     for (size_t i = 0; i < h.wires.size(); ++i)
-        h.wires[i].circuitId = u"C%1"_s.arg(int(i) + 1, 3, 10, u'0'); // C001 to C005
+        h.wires[i].circuitId = u"C%1"_s.arg(int(i) + 1, 3, 10, QChar(u'0')); // C001 to C005
     return h;
 }
 

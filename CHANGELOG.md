@@ -41,6 +41,14 @@
   short. The parts library has an *Ident Markers* tab for your own kits: no part numbers are
   seeded, and the colors are the usual ones for each digit until you change them.
 
+### Parts library
+- **Import from DigiKey and Mouser** ([#7](https://github.com/twisted-builds-llc/Twisted_Builds_Harness_Designer/issues/7)): download a search result as CSV on their website, then pick the file
+  in *Edit > Parts Library > Import Parts CSV...*. A preview shows each part, its type (housing,
+  terminal, seal, cavity plug or boot) and how each column is used; change any of it before
+  importing. Lists from other suppliers work once you choose their columns, and the choice is
+  remembered. Parts already in the library only get their blank fields filled, never replaced, and
+  imported parts are marked approximate until you check them. The program still never goes online.
+
 ### Layout
 - **Flag notes point at connectors** ([#12](https://github.com/twisted-builds-llc/Twisted_Builds_Harness_Designer/issues/12)): right-click a flag note > *Point at Connectors...*,
   or a connector > *Add Flag Note*, and the note's numbered square gets a line to the connector and

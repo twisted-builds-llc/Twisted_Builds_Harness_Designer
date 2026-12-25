@@ -747,3 +747,12 @@ separated file, quote the Openings cell.
 
 Rows with a problem are skipped and listed by line number. Imported parts are not marked
 approximate.
+
+### Suppliers' files (v0.1.4, #7)
+
+A CSV without the columns above is read as a supplier's table (`src/core/io/SupplierCsv.h`),
+such as a search result downloaded from DigiKey or Mouser. Columns are recognized by header, or
+chosen by the user and remembered in the settings (`supplierImport/columns`). Cells such as
+`="20 AWG"` are unwrapped and `-` counts as empty. New parts are marked approximate; parts in the
+library only get blank fields filled. The supplier's own part numbers, prices and stock are not
+kept.

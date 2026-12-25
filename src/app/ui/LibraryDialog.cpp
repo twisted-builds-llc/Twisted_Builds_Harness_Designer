@@ -4,6 +4,7 @@
 #include "LibraryStore.h"
 #include "io/PartsCsv.h"
 #include "ui/LibraryPartsPages.h"
+#include "ui/SupplierImportDialog.h"
 #include "ui/TableColumns.h"
 
 #include <QComboBox>
@@ -185,9 +186,10 @@ LibraryDialog::LibraryDialog(const Library &library, QWidget *parent)
                                          this);
     auto *importCsv = new QPushButton(tr("Import Parts CSV..."), this);
     auto *csvTemplate = new QPushButton(tr("Save CSV Template..."), this);
-    importCsv->setToolTip(tr("Add connector housings, terminals, seals, plugs, boots and ident markers from a CSV file, e.g. "
-                             "saved from a spreadsheet. Parts with a part number already in the library "
-                             "are replaced."));
+    importCsv->setToolTip(tr("Add connector housings, terminals, seals, plugs, boots and ident markers from a CSV file.\n"
+                             "With the columns of Save CSV Template, parts already in the library are replaced.\n"
+                             "A table downloaded from DigiKey, Mouser or another supplier is shown first, and "
+                             "only fills in what parts in the library lack."));
     csvTemplate->setToolTip(tr("Save an example CSV file with every column, to fill in a spreadsheet."));
     connect(importCsv, &QPushButton::clicked, this, &LibraryDialog::importPartsCsvFile);
     connect(csvTemplate, &QPushButton::clicked, this, &LibraryDialog::saveCsvTemplate);
@@ -322,11 +324,57 @@ void LibraryDialog::importPartsCsvFile()
                              tr("Could not open %1: %2").arg(QDir::toNativeSeparators(path), file.errorString()));
         return;
     }
+    const QByteArray data = file.readAll();
+    // Not this program's own columns: a file from DigiKey, Mouser or another supplier (#7).
+    if (!io::isPartsCsv(data)) {
+        const io::SupplierTable table = io::readSupplierTable(data);
+        QString error = table.error;
+        if (!error.isEmpty() || !storeAll(&error)) {
+            QMessageBox::warning(this, tr("Import Parts CSV"), error);
+            return;
+        }
+        SupplierImportDialog dialog(table, m_library, this);
+        if (dialog.exec() == QDialog::Accepted) {
+            takeSupplierParts(dialog.library(), dialog.imported());
+            QMessageBox::information(this, tr("Import Parts CSV"), dialog.summary());
+        }
+        return;
+    }
     QString summary;
-    if (importPartsCsv(file.readAll(), &summary))
+    if (importPartsCsv(data, &summary))
         QMessageBox::information(this, tr("Import Parts CSV"), summary);
     else
         QMessageBox::warning(this, tr("Import Parts CSV"), summary);
+}
+
+void LibraryDialog::takeSupplierParts(const Library &library, const std::vector<io::SupplierPart> &parts)
+{
+    m_library = library;
+    m_connectorParts->load(m_library.connectorParts);
+    m_pinParts->load(m_library.pinParts);
+    m_bootParts->load(m_library.bootParts);
+    // They stay marked approximate until the user edits them: accept() compares with m_original.
+    auto keep = [](auto &list, const auto &entry, auto same) {
+        const auto it = std::find_if(list.begin(), list.end(), same);
+        if (it != list.end())
+            *it = entry;
+        else
+            list.push_back(entry);
+    };
+    for (const io::SupplierPart &part : parts) {
+        const auto byNumber = [&](const auto &p) { return p.partNumber == part.partNumber; };
+        if (part.type == io::SupplierPartType::Housing) {
+            keep(m_original.connectorParts, *m_library.connectorPart(part.partNumber), byNumber);
+        } else if (part.type == io::SupplierPartType::Boot) {
+            keep(m_original.bootParts, *m_library.bootPart(part.partNumber), byNumber);
+        } else {
+            const PinPartKind kind = part.type == io::SupplierPartType::Terminal ? PinPartKind::Terminal
+                                     : part.type == io::SupplierPartType::Seal   ? PinPartKind::Seal
+                                                                                 : PinPartKind::Plug;
+            keep(m_original.pinParts, *m_library.pinPart(kind, part.partNumber),
+                 [&](const PinPart &p) { return p.kind == kind && byNumber(p); });
+        }
+    }
 }
 
 void LibraryDialog::saveCsvTemplate()

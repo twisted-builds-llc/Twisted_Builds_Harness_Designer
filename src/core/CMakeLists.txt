@@ -20,6 +20,8 @@ add_library(tbh_core STATIC
     io/FileFormat.h
     io/HarnessJson.h io/HarnessJson.cpp
     io/Migrations.h io/Migrations.cpp
+    io/CsvRecords.h io/CsvRecords.cpp
+    io/SupplierCsv.h io/SupplierCsv.cpp
     io/PartsCsv.h io/PartsCsv.cpp
     io/TbhFile.h io/TbhFile.cpp
     io/ZipArchive.h io/ZipArchive.cpp

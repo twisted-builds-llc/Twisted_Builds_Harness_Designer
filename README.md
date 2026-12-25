@@ -242,7 +242,9 @@ Branch lengths are what you type, not what you draw: the drawing does not need t
 
 **Edit > Parts Library** has **Connectors** and **Terminals, Seals & Plugs** tabs. Add, edit,
 duplicate or remove parts, or **Import Parts CSV...** (**Save CSV Template...** gives the
-columns; files are read locally). In a connector's Properties, the part number field lists
+columns; files are read locally). The same button reads a search result you downloaded as CSV
+from DigiKey or Mouser, or another supplier's list: check the columns and part types in the
+preview, then import. Those parts are marked approximate until you check and edit them. In a connector's Properties, the part number field lists
 library housings: picking one fills in the maker, description, pin count and cavity labels.
 The Terminal, Seal and Plug P/N cells list the parts made for that housing first. The
 **Problems** panel warns when a terminal or seal does not fit the wire's gauge or insulation

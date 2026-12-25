@@ -49,6 +49,10 @@ struct PartsCsv
 
 // Reads the rows. Imported parts are the user's own data: not approximate. A part number
 // repeated in the file keeps its last row.
+// Whether `data` is this program's own format: it has the Type and Part number columns, and a
+// type it knows. Files from suppliers are read by io/SupplierCsv.h.
+bool isPartsCsv(const QByteArray &data);
+
 PartsCsv readPartsCsv(const QByteArray &data);
 
 // A template: the header and one example row per type.

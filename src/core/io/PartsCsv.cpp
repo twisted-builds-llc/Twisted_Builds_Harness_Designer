@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "io/PartsCsv.h"
 
+#include "io/CsvRecords.h"
 #include "model/Library.h"
 #include "model/PinLabels.h"
 #include "model/Queries.h"
@@ -18,76 +19,6 @@ class Tr
 {
     Q_DECLARE_TR_FUNCTIONS(tbh::io::PartsCsv)
 };
-
-struct Record
-{
-    int line = 0; // where the record starts, 1-based
-    QStringList cells;
-};
-
-// Splits CSV text into records: quoted cells may hold separators, quotes ("") and newlines.
-std::vector<Record> parseRecords(const QString &text, QChar separator)
-{
-    std::vector<Record> records;
-    Record record{1, {}};
-    QString cell;
-    bool quoted = false;
-    int line = 1;
-    auto endRecord = [&] {
-        record.cells << cell;
-        cell.clear();
-        const bool blank = record.cells.size() == 1 && record.cells.first().trimmed().isEmpty();
-        if (!blank)
-            records.push_back(record);
-        record = Record{line, {}};
-    };
-    for (qsizetype i = 0; i < text.size(); ++i) {
-        const QChar c = text[i];
-        if (quoted) {
-            if (c == u'"' && i + 1 < text.size() && text[i + 1] == u'"') {
-                cell += u'"';
-                ++i;
-            } else if (c == u'"') {
-                quoted = false;
-            } else {
-                if (c == u'\n')
-                    ++line;
-                cell += c;
-            }
-        } else if (c == u'"') {
-            quoted = true;
-        } else if (c == separator) {
-            record.cells << cell;
-            cell.clear();
-        } else if (c == u'\n') {
-            ++line;
-            endRecord();
-        } else if (c != u'\r') {
-            cell += c;
-        }
-    }
-    if (!cell.isEmpty() || !record.cells.isEmpty())
-        endRecord();
-    return records;
-}
-
-// The separator the header line uses most: ',' or ';'.
-QChar detectSeparator(const QString &text)
-{
-    int commas = 0, semicolons = 0;
-    bool quoted = false;
-    for (const QChar c : text) {
-        if (c == u'"')
-            quoted = !quoted;
-        else if (!quoted && c == u'\n')
-            break;
-        else if (!quoted && c == u',')
-            ++commas;
-        else if (!quoted && c == u';')
-            ++semicolons;
-    }
-    return semicolons > commas ? u';' : u',';
-}
 
 // Header text to a column key: "Insulation min (mm)" -> "insulationmin", "P/N" -> "pn".
 QString columnKey(QString header)
@@ -187,10 +118,7 @@ void putLast(std::vector<T> &list, T item, Same same)
 PartsCsv readPartsCsv(const QByteArray &data)
 {
     PartsCsv result;
-    QString text = QString::fromUtf8(data);
-    if (text.startsWith(QChar(0xFEFF)))
-        text.remove(0, 1);
-    const std::vector<Record> records = parseRecords(text, detectSeparator(text));
+    const std::vector<CsvRecord> records = readCsvRecords(data);
     if (records.empty()) {
         result.problems << Tr::tr("The file is empty.");
         return result;
@@ -204,7 +132,7 @@ PartsCsv readPartsCsv(const QByteArray &data)
     }
 
     for (size_t r = 1; r < records.size(); ++r) {
-        const Record &record = records[r];
+        const CsvRecord &record = records[r];
         auto cell = [&](const char *key) {
             const qsizetype column = columns.value(QLatin1StringView(key), -1);
             return column >= 0 && column < record.cells.size() ? record.cells[column].trimmed() : QString();
@@ -364,6 +292,26 @@ PartsCsv readPartsCsv(const QByteArray &data)
         });
     }
     return result;
+}
+
+bool isPartsCsv(const QByteArray &data)
+{
+    const std::vector<CsvRecord> records = readCsvRecords(data);
+    if (records.empty())
+        return false;
+    QStringList keys;
+    for (const QString &header : records[0].cells)
+        keys << columnKey(header);
+    const qsizetype type = keys.indexOf(QStringLiteral("type"));
+    if (type < 0 || !keys.contains(QStringLiteral("partnumber")))
+        return false;
+    static const QStringList known{QStringLiteral("housing"), QStringLiteral("connector"),   QStringLiteral("terminal"),
+                                   QStringLiteral("contact"), QStringLiteral("seal"),        QStringLiteral("plug"),
+                                   QStringLiteral("cavity plug"), QStringLiteral("blind plug"), QStringLiteral("boot"),
+                                   QStringLiteral("ident"),   QStringLiteral("ident marker")};
+    return records.size() == 1 || std::any_of(records.begin() + 1, records.end(), [&](const CsvRecord &r) {
+               return type < r.cells.size() && known.contains(r.cells[type].trimmed().toLower());
+           });
 }
 
 QByteArray partsCsvTemplate()

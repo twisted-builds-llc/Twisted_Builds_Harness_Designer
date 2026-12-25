@@ -40,6 +40,7 @@ add_library(tbh_app_lib STATIC
     ui/PartImage.h ui/PartImage.cpp
     ui/RevisionHistoryDialog.h ui/RevisionHistoryDialog.cpp
     ui/LibraryDialog.h ui/LibraryDialog.cpp
+    ui/SupplierImportDialog.h ui/SupplierImportDialog.cpp
     ui/LibraryPartsPages.h ui/LibraryPartsPages.cpp
     ui/MainWindow.h ui/MainWindow.cpp
     ui/PinPatternDialog.h ui/PinPatternDialog.cpp
