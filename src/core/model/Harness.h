@@ -219,7 +219,10 @@ struct Wire {
     std::vector<QString> routeSegmentIds; // manual route override, empty = automatic
     QString circuitId; // unique circuit number for build prints, e.g. "C001" (nextCircuitId)
     bool factory = false; // already exists (factory harness): drawn dimmed, not cut or counted
-    WireLead leadA = WireLead::Auto; // splice/free end lead each end uses; ignored on pins
+    // The splice, free end or pin lead each end uses on the schematic. On a pin (#30): the side
+    // of the connector it leaves from; Auto = the side facing the wire's other end. A connector
+    // drawn with leads on one side only (schematicPinSide) overrides it.
+    WireLead leadA = WireLead::Auto;
     WireLead leadB = WireLead::Auto;
     SchematicRouteStyle schematicRouteStyle = SchematicRouteStyle::Square; // schematic drawing only
     QJsonObject extra;

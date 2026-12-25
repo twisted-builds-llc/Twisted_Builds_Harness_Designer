@@ -25,6 +25,13 @@
   harness was last exported to, and opening or saving a harness starts where you last did.
 - **Ctrl+E** exports the build package ([#24](https://github.com/twisted-builds-llc/Twisted_Builds_Harness_Designer/issues/24)).
 
+### Schematic
+- **Choose a wire's side of the connector** ([#30](https://github.com/twisted-builds-llc/Twisted_Builds_Harness_Designer/issues/30)): click a wire and drag its end to the lead on
+  the other side of the pin, or right-click it > *Side at ...* > Left, Right or Automatic. With
+  several wires selected, all of those on that connector change together. For connectors stacked in
+  line, whose wires always left from the left. New wires on the same side of two stacked connectors
+  now get lanes of their own instead of being drawn on top of each other.
+
 ### Layout
 - **Flag notes point at connectors** ([#12](https://github.com/twisted-builds-llc/Twisted_Builds_Harness_Designer/issues/12)): right-click a flag note > *Point at Connectors...*,
   or a connector > *Add Flag Note*, and the note's numbered square gets a line to the connector and

@@ -2244,6 +2244,86 @@ private slots:
         QCOMPARE(f.model()->find<Wire>(wireId)->leadB, WireLead::Auto);
     }
 
+    // #30: a wire between connectors stacked in line leaves from the left by itself; its end
+    // dragged to the lead across the pin, or Side at ..., moves it to the right.
+    void wireSideOfStackedConnectors()
+    {
+        Fixture f;
+        Harness start;
+        start.connectors.push_back(makeConnector(u"TOP"_s, 4));
+        start.connectors.push_back(makeConnector(u"LOW"_s, 4));
+        const Connector top = start.connectors[0], low = start.connectors[1];
+        start.schematic.placements[top.id] = SchematicPlacement{QPointF(200, 0), false, 0, {}, {}};
+        start.schematic.placements[low.id] = SchematicPlacement{QPointF(200, 300), false, 0, {}, {}};
+        for (int i : {0, 1}) {
+            Wire w;
+            w.id = u"w%1"_s.arg(i);
+            w.endA = PinRef{top.id, top.pins[size_t(i)].id};
+            w.endB = PinRef{low.id, low.pins[size_t(i)].id};
+            w.baseColor = i ? u"BLU"_s : u"WHT"_s;
+            w.gauge = {20, GaugeSystem::Awg};
+            start.wires.push_back(w);
+        }
+        f.reset(start);
+        auto wire = [&](const QString &id) { return *f.model()->find<Wire>(id); };
+        auto direction = [&](const QString &id, bool endB) { return f.scene()->endAnchor(wire(id), endB).direction; };
+        QCOMPARE(direction(u"w0"_s, false), -1);
+        QCOMPARE(direction(u"w0"_s, true), -1);
+
+        // Drag w0's end A from the left lead of TOP 1 to its right lead.
+        Selection only;
+        only.wires.insert(u"w0"_s);
+        f.selection.setSelection(only);
+        ConnectorItem *topItem = f.scene()->connectorItem(top.id);
+        const qreal middle = topItem->sceneBoundingRect().center().x();
+        auto dragEnd = [&](const QString &id, bool endB, bool toRight) {
+            const QPointF tip = f.scene()->endAnchor(wire(id), endB).point;
+            // The tip of the other lead mirrors this one; 4 inside it is on the lead.
+            const QPointF across(2 * middle - tip.x() + (toRight ? -4 : 4), tip.y());
+            QTest::mousePress(f.view.viewport(), Qt::LeftButton, {}, f.toView(tip));
+            QTest::mouseMove(f.view.viewport(), f.toView(tip) + QPoint(30, 0));
+            QTest::mouseMove(f.view.viewport(), f.toView(across));
+            QTest::mouseRelease(f.view.viewport(), Qt::LeftButton, {}, f.toView(across));
+        };
+        dragEnd(u"w0"_s, false, true);
+        QCOMPARE(wire(u"w0"_s).leadA, WireLead::Right);
+        QCOMPARE(wire(u"w0"_s).endA, start.wires[0].endA);
+        QCOMPARE(direction(u"w0"_s, false), 1);
+        QCOMPARE(direction(u"w0"_s, true), -1); // the other end is its own choice
+        QCOMPARE(f.document.undoStack()->count(), 1); // one undo step
+
+        // Dragged back to the side it takes by itself: automatic again.
+        dragEnd(u"w0"_s, false, false);
+        QCOMPARE(wire(u"w0"_s).leadA, WireLead::Auto);
+        f.document.undoStack()->undo();
+        f.document.undoStack()->undo();
+        QVERIFY(f.model()->harness() == start);
+
+        // Both wires at once, each end: they run right of the boxes, in lanes of their own.
+        Selection both;
+        both.wires = {u"w0"_s, u"w1"_s};
+        f.selection.setSelection(both);
+        f.view.setPinSide(u"w0"_s, false, WireLead::Right);
+        f.view.setPinSide(u"w0"_s, true, WireLead::Right);
+        for (const QString &id : {u"w0"_s, u"w1"_s}) {
+            QCOMPARE(direction(id, false), 1);
+            QCOMPARE(direction(id, true), 1);
+            QVERIFY(f.scene()->wireItem(id)->runX() > topItem->sceneBoundingRect().right());
+        }
+        QVERIFY(std::abs(f.scene()->wireItem(u"w0"_s)->runX() - f.scene()->wireItem(u"w1"_s)->runX()) >= kCanvasGrid - 0.01);
+        if (!imageDir().isEmpty())
+            f.view.grab().save(imageDir() + u"/schematic-wire-sides.png"_s);
+
+        // Saved and read back; a connector with leads on one side only has the last word.
+        QString error;
+        const auto loaded = io::deserializeHarness(io::serializeHarness(f.model()->harness()), &error);
+        QVERIFY2(loaded, qPrintable(error));
+        QVERIFY(*loaded == f.model()->harness());
+        f.view.setConnectorPinLayout(top.id, PinSide::Left, std::nullopt);
+        QCOMPARE(direction(u"w0"_s, false), -1);
+        QCOMPARE(wire(u"w0"_s).leadA, WireLead::Right);
+    }
+
     // An add-on drawn from a cut end's open lead stays on that lead, even when it heads off
     // past the factory piece's side (it used to jump to the lead the factory piece uses).
     void wireFromCutEndKeepsTheOpenLead()

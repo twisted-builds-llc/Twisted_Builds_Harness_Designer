@@ -96,6 +96,13 @@ public:
     // "Wire Style" menu of a wire; a choice applies to every selected wire.
     void addWireStyleActions(QMenu *menu, const QString &clickedWireId);
     void setWireRouteStyle(const QString &clickedWireId, SchematicRouteStyle style);
+    // "Side at <pin>" menus of a wire (#30), for its ends on connectors with leads on both
+    // sides; a choice applies to every selected wire with an end on that connector.
+    void addPinSideActions(QMenu *menu, const QString &clickedWireId);
+    void setPinSide(const QString &clickedWireId, bool endB, WireLead lead);
+    // Sets the lead of the given wire ends (wire id, end B) as one undo step. A dragged
+    // vertical run was placed for the old side: it is dropped, and the wire gets a free lane.
+    void setWireLeads(const std::vector<std::pair<QString, bool>> &ends, WireLead lead);
     // Also shows the selected connectors, splices, free ends and wires on another sheet: the
     // same items (one in the layout and BOM), not copies. Wires need both ends there.
     void showSelectionOnSheet(const QString &sheetId);
@@ -194,6 +201,9 @@ private:
 
     // Re-attach: end of the single selected wire under `viewPos` (pin or splice end).
     std::optional<bool> selectedWireEndAt(const QPoint &viewPos) const;
+    // The lead a dragged end dropped at `scenePos` uses: the splice or free end lead there, or
+    // the side of the pin lead there (Auto when the wire would leave from that side anyway).
+    WireLead reattachLead(const DropTarget &target, const QPointF &scenePos, const Wire &wire, bool endB) const;
     void finishReattach(const QPointF &scenePos);
     // Pushes a new free end of `kind` at `scenePos` (snapped) and returns a reference to it.
     FreeEndRef addFreeEndAt(FreeEndKind kind, const QPointF &scenePos);

@@ -372,11 +372,11 @@ ConnectorItem::Hit ConnectorItem::hitTest(const QPointF &p) const
     return {p.x() < kLabelColumn ? Part::PinLabel : Part::PinCircuit, row};
 }
 
-Anchor ConnectorItem::pinAnchor(int row, const QPointF &towards) const
+Anchor ConnectorItem::pinAnchor(int row, const QPointF &towards, WireLead lead) const
 {
     bool right = m_connector.schematicPinSide == PinSide::Right;
     if (m_connector.schematicPinSide == PinSide::Both)
-        right = mapFromScene(towards).x() > kWidth / 2;
+        right = lead == WireLead::Auto ? mapFromScene(towards).x() > kWidth / 2 : lead == WireLead::Right;
     qreal y;
     qreal x = right ? kWidth : 0;
     const QRectF r = rowRect(row);

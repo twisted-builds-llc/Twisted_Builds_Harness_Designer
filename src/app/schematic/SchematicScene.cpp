@@ -768,7 +768,7 @@ Anchor SchematicScene::endAnchor(const Wire &wire, bool endB) const
     const QPointF towards = sameSheet ? endReference(other) : endReference(end) + QPointF(1e5, 0);
     if (const auto *pin = std::get_if<PinRef>(&end)) {
         if (auto *item = m_connectors.value(pin->connectorId))
-            return item->pinAnchor(item->rowOfPin(pin->pinId), towards);
+            return item->pinAnchor(item->rowOfPin(pin->pinId), towards, lead);
     } else if (const auto *splice = std::get_if<SpliceRef>(&end)) {
         if (auto *item = m_splices.value(splice->spliceId))
             return item->anchor(lead);
@@ -787,8 +787,15 @@ std::optional<qreal> SchematicScene::freeRunX(const QString &wireId, qreal spaci
     const auto mine = item->legsWithRunAt(start);
     if (!mine)
         return std::nullopt;
-    const qreal left = std::min((*mine)[0].p1().x(), (*mine)[2].p2().x());
-    const qreal right = std::max((*mine)[0].p1().x(), (*mine)[2].p2().x());
+    qreal left = std::min((*mine)[0].p1().x(), (*mine)[2].p2().x());
+    qreal right = std::max((*mine)[0].p1().x(), (*mine)[2].p2().x());
+    // Both ends leave on the same side (connectors in line, #30): the run lies outside them, so
+    // there is room further out.
+    constexpr int kOuterLanes = 40;
+    const Wire &wire = item->wire();
+    const int directionA = endAnchor(wire, false).direction;
+    if (directionA != 0 && directionA == endAnchor(wire, true).direction)
+        (directionA > 0 ? right : left) = start + directionA * kOuterLanes * spacing;
     const qreal top = std::min((*mine)[1].p1().y(), (*mine)[1].p2().y());
     const qreal bottom = std::max((*mine)[1].p1().y(), (*mine)[1].p2().y());
     std::vector<std::array<QLineF, 3>> others;

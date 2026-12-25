@@ -800,8 +800,6 @@ std::unique_ptr<QUndoCommand> setWireEnd(HarnessModel *model, const QString &wir
         return nullptr;
     const WireEnd &oldEnd = endB ? current->endB : current->endA;
     const WireEnd &otherEnd = endB ? current->endA : current->endB;
-    if (std::holds_alternative<PinRef>(newEnd))
-        lead = WireLead::Auto; // pins have one lead
     if ((newEnd == oldEnd && lead == (endB ? current->leadB : current->leadA)) || newEnd == otherEnd)
         return nullptr;
 

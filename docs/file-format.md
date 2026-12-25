@@ -228,7 +228,9 @@ Loading fails with a message if:
 - `leadA` / `leadB` (schema 3, optional, default `auto`, written only when not `auto`):
   `left` | `right`, the lead of the splice or free end at that end the wire leaves from on
   the schematic (the item's own left/right). `auto`: a splice wire meets the dot, a free end
-  wire the lead facing the wire's other end. Ignored on pin ends.
+  wire the lead facing the wire's other end. On a pin (v0.1.4, #30; ignored
+  by earlier versions): the side of the connector the wire leaves from, `auto` = the side facing
+  the wire's other end. Ignored where the connector's `schematicPinSide` is `left` or `right`.
 - `schematicRouteStyle` (v0.1.2, optional, `square` | `45` | `direct`, default `square`,
   written only when not `square`): how the wire is drawn on the schematic: horizontal and
   vertical legs with rounded corners, the same with 45-degree corners, or straight between

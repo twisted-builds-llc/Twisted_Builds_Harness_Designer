@@ -43,6 +43,8 @@
 #include <cmath>
 #include <utility>
 
+using namespace Qt::StringLiterals;
+
 namespace tbh::app {
 
 namespace {
@@ -316,7 +318,9 @@ void SchematicView::mouseMoveEvent(QMouseEvent *event)
         Anchor end{scenePos, 0};
         const QPointF from = wire ? m_scene->endAnchor(*wire, !m_reattachEndB).point : scenePos;
         if (target.connector)
-            end = target.connector->pinAnchor(target.row, from);
+            end = target.connector->pinAnchor(
+                target.row, wire ? m_scene->endReference(m_reattachEndB ? wire->endA : wire->endB) : from,
+                wire ? reattachLead(target, scenePos, *wire, m_reattachEndB) : WireLead::Auto);
         else if (target.splice)
             end = target.splice->anchor(target.lead);
         else if (target.freeEnd)
@@ -737,6 +741,27 @@ std::optional<bool> SchematicView::selectedWireEndAt(const QPoint &viewPos) cons
     return nearest;
 }
 
+WireLead SchematicView::reattachLead(const DropTarget &target, const QPointF &scenePos, const Wire &wire,
+                                     bool endB) const
+{
+    if (!target.connector)
+        return target.lead;
+    const auto hit = target.connector->hitTest(target.connector->mapFromScene(scenePos));
+    if (hit.part != ConnectorItem::Part::PinStub) {
+        // On the pin's row, not a lead: its own pin keeps the side it has.
+        const bool samePin = target.end && *target.end == (endB ? wire.endB : wire.endA);
+        return samePin ? (endB ? wire.leadB : wire.leadA) : WireLead::Auto;
+    }
+    const bool right = scenePos.x() > target.connector->sceneBoundingRect().center().x();
+    // The side it would have by itself, as SchematicScene::endAnchor() works it out.
+    Wire moved = wire;
+    (endB ? moved.endB : moved.endA) = *target.end;
+    (endB ? moved.leadB : moved.leadA) = WireLead::Auto;
+    if ((m_scene->endAnchor(moved, endB).direction > 0) == right)
+        return WireLead::Auto;
+    return right ? WireLead::Right : WireLead::Left;
+}
+
 void SchematicView::finishReattach(const QPointF &scenePos)
 {
     const QString wireId = m_reattachWire;
@@ -744,8 +769,14 @@ void SchematicView::finishReattach(const QPointF &scenePos)
     cancelWire();
     const DropTarget target = targetAt(scenePos);
     QUndoStack *stack = m_document->undoStack();
+    const Wire *wire = m_document->model()->find<Wire>(wireId);
+    if (!wire)
+        return;
     if (target.end) {
-        if (auto command = setWireEnd(m_document->model(), wireId, endB, *target.end, target.lead))
+        const WireLead lead = reattachLead(target, scenePos, *wire, endB);
+        if (target.connector && *target.end == (endB ? wire->endB : wire->endA))
+            setWireLeads({{wireId, endB}}, lead); // #30: the same pin's other side
+        else if (auto command = setWireEnd(m_document->model(), wireId, endB, *target.end, lead))
             stack->push(command.release());
     } else {
         // Dropped on empty space: the end moves to a new flying lead there.
@@ -1823,6 +1854,7 @@ void SchematicView::contextMenuEvent(QContextMenuEvent *event)
         const QString wireId = static_cast<WireItem *>(item)->id();
         menu.addAction(tr("Cut Wire Here"), this, [this, wireId, scenePos] { askAndCutWire(wireId, scenePos); });
         addWireStyleActions(menu.addMenu(tr("Wire Style")), wireId);
+        addPinSideActions(&menu, wireId);
         menu.addSeparator();
     }
     if (s.wires.size() >= 2) {
@@ -1935,6 +1967,91 @@ void SchematicView::setWireRouteStyle(const QString &clickedWireId, SchematicRou
     }
     if (auto command = updateWires(model, changed, tr("Change wire style")))
         m_document->undoStack()->push(command.release());
+}
+
+void SchematicView::addPinSideActions(QMenu *menu, const QString &clickedWireId)
+{
+    const HarnessModel *model = m_document->model();
+    const Wire *clicked = model->find<Wire>(clickedWireId);
+    if (!clicked)
+        return;
+    for (bool endB : {false, true}) {
+        const auto *pin = std::get_if<PinRef>(endB ? &clicked->endB : &clicked->endA);
+        const Connector *connector = pin ? model->find<Connector>(pin->connectorId) : nullptr;
+        if (!connector || connector->schematicPinSide != PinSide::Both
+            || !m_scene->isEndOnCurrentSheet(*clicked, endB))
+            continue;
+        QString name = describeWireEnd(model->harness(), *pin);
+        QMenu *sideMenu = menu->addMenu(tr("Side at %1").arg(name.replace(u'&', u"&&"_s)));
+        auto *group = new QActionGroup(sideMenu);
+        const std::pair<WireLead, QString> choices[] = {{WireLead::Auto, tr("&Automatic")},
+                                                        {WireLead::Left, tr("&Left")},
+                                                        {WireLead::Right, tr("&Right")}};
+        for (const auto &[lead, label] : choices) {
+            QAction *action = sideMenu->addAction(
+                label, this, [this, clickedWireId, endB, lead] { setPinSide(clickedWireId, endB, lead); });
+            action->setCheckable(true);
+            action->setChecked((endB ? clicked->leadB : clicked->leadA) == lead);
+            group->addAction(action);
+        }
+    }
+}
+
+void SchematicView::setPinSide(const QString &clickedWireId, bool endB, WireLead lead)
+{
+    const HarnessModel *model = m_document->model();
+    const Wire *clicked = model->find<Wire>(clickedWireId);
+    const auto *clickedPin = clicked ? std::get_if<PinRef>(endB ? &clicked->endB : &clicked->endA) : nullptr;
+    if (!clickedPin)
+        return;
+    // The selected wires, or just the clicked one when it is not among them.
+    const QSet<QString> selected = m_selection ? m_selection->selection().wires : QSet<QString>{};
+    std::vector<std::pair<QString, bool>> ends{{clickedWireId, endB}};
+    if (selected.contains(clickedWireId)) {
+        for (const Wire &w : model->harness().wires) { // harness order: the lanes come out the same
+            if (w.id == clickedWireId || !selected.contains(w.id))
+                continue;
+            auto isThere = [&](bool b) {
+                const auto *pin = std::get_if<PinRef>(b ? &w.endB : &w.endA);
+                return pin && pin->connectorId == clickedPin->connectorId;
+            };
+            if (isThere(endB))
+                ends.emplace_back(w.id, endB);
+            else if (isThere(!endB))
+                ends.emplace_back(w.id, !endB);
+        }
+    }
+    setWireLeads(ends, lead);
+}
+
+void SchematicView::setWireLeads(const std::vector<std::pair<QString, bool>> &ends, WireLead lead)
+{
+    HarnessModel *model = m_document->model();
+    std::vector<Wire> changed;
+    QStringList ids;
+    std::map<QString, std::optional<SchematicPlacement>> runs;
+    for (const auto &[id, endB] : ends) {
+        const Wire *wire = model->find<Wire>(id);
+        if (!wire || (endB ? wire->leadB : wire->leadA) == lead)
+            continue;
+        Wire updated = *wire;
+        (endB ? updated.leadB : updated.leadA) = lead;
+        changed.push_back(std::move(updated));
+        ids << id;
+        if (model->placement(id))
+            runs[id] = std::nullopt;
+    }
+    if (changed.empty())
+        return;
+    const QString text = tr("Change wire side");
+    QUndoStack *stack = m_document->undoStack();
+    stack->beginMacro(text);
+    stack->push(updateWires(model, changed, text).release());
+    if (!runs.empty())
+        stack->push(new SetPlacementsCommand(model, runs, text));
+    if (auto lanes = newWireLanes(model, ids, text))
+        stack->push(lanes.release());
+    stack->endMacro();
 }
 
 void SchematicView::setConnectorPinLayout(const QString &connectorId, std::optional<PinSide> side,
