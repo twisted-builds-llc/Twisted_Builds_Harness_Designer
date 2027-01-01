@@ -69,11 +69,16 @@ run the `screenshots`/`screenshot` test functions in `tests/app`.
   Parts Library is a dock with Save/Revert (`ui/LibraryPanel`, `MainWindow::refreshLibraryPanel/settleLibraryEdits`;
   anything else that changes `m_libraries` goes through `useLibraries`), #45 printed pinouts list used pins only
   (`Connector::printedPins`, `printedPinoutTables`; the Pinouts tab uses `pinoutTables`, every pin).
-  #31 built-in connectors (plan section 12): `resources/device-library/*.json` (204 devices, one file each, globbed into the
+  #31 built-in connectors (plan section 12): `resources/device-library/*.json` (205 devices, one file each, globbed into the
   binary; format and where they come from in its README; unverified; sorted by `Device::group`, four groups, then maker), `model/DeviceLibrary`, `ui/DeviceDialog`
   (Place > Connector Library, D), `SchematicView::addDevice`. The user's own devices are files in `devices` beside each library
   (`libraryStore::listDevices`, `SaveDeviceDialog`; they go before built-in ones of the same id). Locked pinouts: `Connector::pinoutLocked`; anything that
   changes pin names, circuits or the pin count asks `unlockPinoutToEdit` first. `Pin::makerColor` is for reference.
+  Dale's connectors to ship: Dale saves device files (*Save to File...*) in `custom_connectors_to_include/` (git-ignored, a
+  holding spot). To ship one, copy it to `resources/device-library/<id>.json` (the same id replaces the built-in one; it needs a
+  `source` title and https link), run `tst_devicesui`, and update the device and plug counts here and in `CHANGELOG.md` and the
+  library README if it says otherwise. Holley Terminator X and X Max are two devices (split 2027-01-01), J1A and J1B only so far:
+  Dale is adding the power plugs of both and the X Max's throttle and transmission plugs.
   Not verified: pointing squares on a real printer (balloons printed fine for Dale), CI, Windows/macOS packages with Qt SVG.
 - **v0.1.3 merged to `main` and tagged** (built on branch `v.0.1.3_work`; release notes in `CHANGELOG.md`). Released early by
   Dale's choice (2026-12-23). Plan and decisions are in `docs/V0.1.3_PLAN.md`; standing rules in `docs/REQUIREMENTS.md`

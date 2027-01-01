@@ -3,8 +3,8 @@
   "kind": "ecu",
   "group": "aftermarket-ecu",
   "manufacturer": "Holley",
-  "name": "Terminator X and X Max",
-  "notes": "Main harness plugs only. The X Max also has plugs for the throttle and transmission, which this manual does not list.",
+  "name": "Terminator X",
+  "notes": "J1A and J1B only. The ECU also has a power connector, which is not listed here yet.",
   "source": { "title": "Terminator X manual", "url": "https://images.carid.com/holley/items/pdf/550-916-manual.pdf" },
   "connectors": [
     {

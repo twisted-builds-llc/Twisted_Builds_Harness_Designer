@@ -8,3 +8,4 @@ CMakeLists.txt.user*
 /dist/
 /contributed_pinouts/
 /local_pictures_for_Claude/
+/custom_connectors_to_include/

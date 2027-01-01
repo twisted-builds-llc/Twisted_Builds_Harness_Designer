@@ -19,6 +19,10 @@ Compared pin by pin with the maker's document while adding them (2026-12-31, 431
 MoTeC M150, MaxxECU GEN2 RACE, Holley Terminator X, AEM Infinity 506/508 and AiM PDM08 (35-pin plug).
 No differences found. The other devices, and the pin layout drawings, were not checked again.
 
+Loomwerks lists the Holley Terminator X and X Max as one device. They are two ECUs, so they are two files here
+(split 2027-01-01). Both have J1A and J1B only; their power connectors, and the X Max's throttle and
+transmission plugs, are still to be added.
+
 The other 154 devices, and some part numbers and plugs of the first 50, come from pinout spreadsheets
 by Kęstutis Česnavičius (Ecumaster, Haltech, Link and AiM; added 2027-01-01). They were converted by a
 script and compared with the spreadsheets, **not** with the makers' documents, which each file links.
