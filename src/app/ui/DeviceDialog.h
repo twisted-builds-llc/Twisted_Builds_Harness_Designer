@@ -77,8 +77,8 @@ class SaveDeviceDialog : public QDialog
     Q_OBJECT
 
 public:
-    // `existing`: the devices that can be updated (updatableDevices()). One in the user's own library
-    // that the connectors come from is picked to start with.
+    // `existing`: the devices that can be updated (updatableDevices()). It always starts as a new
+    // device, so that none is replaced without the user picking it.
     SaveDeviceDialog(const QString &libraryName, std::vector<Connector> connectors,
                      std::vector<libraryStore::DeviceFile> existing = {}, QWidget *parent = nullptr);
 

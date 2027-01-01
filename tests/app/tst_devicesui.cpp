@@ -439,7 +439,9 @@ private slots:
         c.picture = "photo";
         SaveDeviceDialog save(u"your library"_s, {c}, updatableDevices({}, {c}));
         auto *target = save.findChild<QComboBox *>(u"deviceTarget"_s);
-        QCOMPARE(target->currentText(), u"Update Acme Bxo"_s);
+        QCOMPARE(target->currentText(), u"A new device"_s); // never an update unless picked
+        QVERIFY(!button(save, u"Save"_s)->isEnabled());
+        target->setCurrentIndex(target->findText(u"Update Acme Bxo"_s));
         QVERIFY(button(save, u"Update"_s)->isEnabled()); // filled in from the saved one
         QCOMPARE(save.device().notes, u"Mind the gap."_s);
         save.findChildren<QLineEdit *>()[1]->setText(u"Box"_s);
@@ -459,10 +461,11 @@ private slots:
         QCOMPARE(save.device().plugs.size(), size_t(1));
     }
 
-    // Dale's GM P01 plugs come with their pictures.
+    // Dale's GM P01 and P59 plugs come with their pictures.
     void picturesShipped()
     {
-        for (const QString &id : {u"gm-gm-p01-blue-connector"_s, u"gm-gm-p01-red-connector"_s}) {
+        for (const QString &id : {u"gm-gm-p01-blue-connector"_s, u"gm-gm-p01-red-connector"_s,
+                                  u"gm-gm-p59-blue-connector"_s, u"gm-gm-p59-green-connector"_s}) {
             const Device *d = byId(id);
             QVERIFY(d);
             const Connector c = deviceConnector(*d, 0);
@@ -470,6 +473,7 @@ private slots:
             QVERIFY(!partImage::size(c.picture).isEmpty());
         }
         QCOMPARE(deviceConnector(*byId(u"gm-gm-p01-blue-connector"_s), 0).label, u"GM P01 Blue"_s);
+        QCOMPARE(deviceConnector(*byId(u"gm-gm-p59-blue-connector"_s), 0).label, u"GM P59 Blue"_s);
     }
 
     // One with a built-in device's id takes its place until it is deleted; a bad file is named.

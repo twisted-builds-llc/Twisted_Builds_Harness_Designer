@@ -69,7 +69,7 @@ run the `screenshots`/`screenshot` test functions in `tests/app`.
   Parts Library is a dock with Save/Revert (`ui/LibraryPanel`, `MainWindow::refreshLibraryPanel/settleLibraryEdits`;
   anything else that changes `m_libraries` goes through `useLibraries`), #45 printed pinouts list used pins only
   (`Connector::printedPins`, `printedPinoutTables`; the Pinouts tab uses `pinoutTables`, every pin).
-  #31 built-in connectors (plan section 12): `resources/device-library/*.json` (207 devices, one file each, globbed into the
+  #31 built-in connectors (plan section 12): `resources/device-library/*.json` (209 devices, one file each, globbed into the
   binary; format and where they come from in its README; unverified; sorted by `Device::group`, four groups, then maker), `model/DeviceLibrary`, `ui/DeviceDialog`
   (Place > Connector Library, D), `SchematicView::addDevice`. The user's own devices are files in `devices` beside each library
   (`libraryStore::listDevices`, `SaveDeviceDialog`, which also updates a saved one: `updatedDevice`, `updatableDevices`; they go before built-in ones of the same id). Locked pinouts: `Connector::pinoutLocked`; anything that

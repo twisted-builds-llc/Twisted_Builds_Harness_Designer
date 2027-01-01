@@ -494,14 +494,11 @@ SaveDeviceDialog::SaveDeviceDialog(const QString &libraryName, std::vector<Conne
     m_notes->setFixedHeight(QFontMetrics(m_notes->font()).lineSpacing() * 3 + 12);
     m_target->setObjectName(u"deviceTarget"_s);
     m_target->addItem(tr("A new device"), -1);
-    int start = 0;
     for (size_t i = 0; i < m_existing.size(); ++i) {
         const auto &[device, path, folder] = m_existing[i];
         m_target->addItem(path.isEmpty() ? tr("Update %1 (built in)").arg(device.fullName())
                                          : tr("Update %1").arg(device.fullName()),
                           int(i));
-        if (start == 0 && !path.isEmpty() && isFromDevice(m_connectors, device))
-            start = m_target->count() - 1;
     }
     m_target->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon); // names can be long
     m_changes->setWordWrap(true);
@@ -530,8 +527,7 @@ SaveDeviceDialog::SaveDeviceDialog(const QString &libraryName, std::vector<Conne
     for (QComboBox *box : {m_kind, m_group})
         connect(box, &QComboBox::currentIndexChanged, this, updateSave);
     connect(m_target, &QComboBox::currentIndexChanged, this, &SaveDeviceDialog::showTarget);
-    m_target->setCurrentIndex(start);
-    showTarget();
+    showTarget(); // a new device: an update is always picked by the user, never by itself
     connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
     auto *layout = new QVBoxLayout(this);

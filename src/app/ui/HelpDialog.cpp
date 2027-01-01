@@ -89,7 +89,7 @@ HelpDialog::HelpDialog(const std::vector<ShortcutEntry> &shortcuts, Page start, 
         "check them against the maker's latest before wiring. Their pin names and circuits are locked; "
         "<i>Unlock pinout</i> in Properties, or the right-click menu, lets you change them, e.g. to name an "
         "auxiliary output for what it drives. To add a device of your own, draw its connectors, select them "
-        "and use <i>Edit &gt; Add Selection to Connector Library...</i> (again after a change, to update it); <i>Import...</i> and <i>Save to File...</i> in the "
+        "and use <i>Edit &gt; Add Selection to Connector Library...</i> (again after a change, picking <i>Update</i> under <i>Save as</i>); <i>Import...</i> and <i>Save to File...</i> in the "
         "dialog share devices with others.</li>"
         "<li><b>Draw wires</b> by dragging from a pin, or the short lead next to it, to another pin or a "
         "splice (<b>S</b> adds one), or to empty space for a flying lead. <b>F</b> adds a flying lead and "

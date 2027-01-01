@@ -34,7 +34,7 @@ script and compared with the spreadsheets, **not** with the makers' documents, w
 - Haltech and Link give the key shape of their Superseal plugs, or a kit number, but not TE's part number. It
   follows from the key shape. Part numbers known only from a retailer are in the notes, not in `partNumber`.
 
-The GM P01 blue and red plugs were entered by Dale Follett from the service manual pages their files link
+The GM P01 blue and red and P59 blue and green plugs were entered by Dale Follett from the service manual pages their files link
 (added 2027-01-01).
 
 ## Adding a device

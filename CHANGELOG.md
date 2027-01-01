@@ -4,7 +4,7 @@
 
 ### Built-in connectors
 - **ECUs, power boxes, dashes and more, with their pinouts** ([#31](https://github.com/twisted-builds-llc/Twisted_Builds_Harness_Designer/issues/31)): *Place > Connector
-  Library...* (**D**) has 207 devices with 474 plugs, from AEM, AiM, Ecumaster, Emtron, FuelTech, Haltech,
+  Library...* (**D**) has 209 devices with 476 plugs, from AEM, AiM, Ecumaster, Emtron, FuelTech, Haltech,
   Holley, Link, MaxxECU, MoTeC and others. They are sorted into aftermarket ECUs, aftermarket devices, factory
   ECUs, and factory sensors and devices, then by maker; the list can also show one group or kind only. Click a maker's name to
   open or close it. Most
@@ -21,8 +21,8 @@
   maker does not say what they do have *Not documented*: check those. N/C never becomes a wire's name, and an
   unlocked N/C pin takes the circuit of what you wire it to.
 - **Correct a device you saved**: add it to a sheet, change its pins, picture or anything else, and use *Add
-  Selection to Connector Library...* again. The form opens as *Update* that device, already filled in, and says
-  which plugs are replaced; the others stay. Pick *A new device* there to keep both. Its name can be corrected too.
+  Selection to Connector Library...* again. Under *Save as*, pick *Update* and that device: the form is filled in and says
+  which plugs are replaced; the others stay. It always starts as *A new device*, so none is replaced by mistake. Its name can be corrected too.
   Pictures go along, also those of a housing in the parts library.
 - **Submit a connector**: send in a device you drew, to ship with a later version, with the
   [Submit a connector](https://github.com/twisted-builds-llc/Twisted_Builds_Harness_Designer/issues/new?template=submit-a-connector.yml) form on GitHub. The program itself sends nothing.
