@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "Preferences.h"
 
+#include "model/Queries.h"
+
 #include <QCoreApplication>
 #include <QSet>
 #include <QLocale>
@@ -357,7 +359,8 @@ QStringList circuitSuggestionsFor(const Harness &harness)
     QStringList used;
     for (const Connector &c : harness.connectors) {
         for (const Pin &p : c.pins)
-            used << p.circuitText;
+            if (namesCircuit(p.circuitText))
+                used << p.circuitText;
     }
     for (const Wire &w : harness.wires)
         used << w.name;

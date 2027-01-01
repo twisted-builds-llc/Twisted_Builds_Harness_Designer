@@ -32,8 +32,8 @@
         { "pin": "C1", "circuit": "Power ground" },
         { "pin": "C2", "circuit": "Signal ground" },
         { "pin": "C3", "circuit": "Sensor +5V" },
-        { "pin": "C4", "circuit": "" },
-        { "pin": "C5", "circuit": "" },
+        { "pin": "C4", "circuit": "N/C" },
+        { "pin": "C5", "circuit": "N/C" },
         { "pin": "C6", "circuit": "CAN low" },
         { "pin": "C7", "circuit": "CAN high" },
         { "pin": "C8", "circuit": "VBat" }

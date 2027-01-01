@@ -15,11 +15,11 @@
         { "pin": "1", "circuit": "Signal ground" },
         { "pin": "2", "circuit": "+5V out" },
         { "pin": "3", "circuit": "Digital 6" },
-        { "pin": "4", "circuit": "" },
+        { "pin": "4", "circuit": "N/C" },
         { "pin": "5", "circuit": "Analog volt 5" },
         { "pin": "6", "circuit": "Analog volt 6" },
-        { "pin": "7", "circuit": "" },
-        { "pin": "8", "circuit": "" }
+        { "pin": "7", "circuit": "N/C" },
+        { "pin": "8", "circuit": "N/C" }
       ]
     },
     {

@@ -33,7 +33,7 @@
         { "pin": "12", "circuit": "Signal ground", "color": "black/white" },
         { "pin": "13", "circuit": "DSO 1", "color": "violet/red" },
         { "pin": "14", "circuit": "DSO 2", "color": "violet/orange" },
-        { "pin": "15", "circuit": "" },
+        { "pin": "15", "circuit": "N/C" },
         { "pin": "16", "circuit": "+13.8V", "color": "red" }
       ]
     },
@@ -52,7 +52,7 @@
         { "pin": "2", "circuit": "CAN low", "color": "blue" },
         { "pin": "3", "circuit": "CAN low", "color": "green" },
         { "pin": "4", "circuit": "+12V", "color": "red" },
-        { "pin": "5", "circuit": "" },
+        { "pin": "5", "circuit": "N/C" },
         { "pin": "6", "circuit": "CAN low", "color": "blue" },
         { "pin": "7", "circuit": "CAN high", "color": "white" },
         { "pin": "8", "circuit": "CAN high", "color": "orange" }

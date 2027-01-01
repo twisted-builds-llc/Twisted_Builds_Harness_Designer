@@ -344,6 +344,13 @@ std::vector<std::vector<Wire *>> circuitNets(Harness &harness, const std::vector
 
 } // namespace
 
+bool namesCircuit(const QString &circuitText)
+{
+    const QString text = circuitText.trimmed();
+    return !text.isEmpty() && text.compare(u"N/C", Qt::CaseInsensitive) != 0
+           && text.compare(u"Not documented", Qt::CaseInsensitive) != 0;
+}
+
 CircuitTextFill fillEmptyCircuitText(Harness &harness, const std::vector<QString> &wireIds)
 {
     CircuitTextFill changed;
@@ -353,7 +360,7 @@ CircuitTextFill fillEmptyCircuitText(Harness &harness, const std::vector<QString
         for (const Wire *w : net) {
             for (const WireEnd *end : {&w->endA, &w->endB}) {
                 const Pin *p = findPin(harness, *end);
-                if (p && !p->circuitText.isEmpty() && text.isEmpty())
+                if (p && namesCircuit(p->circuitText) && text.isEmpty())
                     text = p->circuitText;
             }
         }
@@ -363,7 +370,7 @@ CircuitTextFill fillEmptyCircuitText(Harness &harness, const std::vector<QString
         for (Wire *w : net) {
             for (const WireEnd *end : {&w->endA, &w->endB}) {
                 Pin *p = findPin(harness, *end, true);
-                if (p && p->circuitText.isEmpty()) {
+                if (p && !namesCircuit(p->circuitText)) {
                     p->circuitText = text;
                     changed.connectorIds.insert(std::get<PinRef>(*end).connectorId);
                 }
@@ -374,7 +381,7 @@ CircuitTextFill fillEmptyCircuitText(Harness &harness, const std::vector<QString
                 QString name = text;
                 for (const WireEnd *end : {&w->endA, &w->endB}) {
                     const Pin *p = findPin(harness, *end);
-                    if (p && !p->circuitText.isEmpty()) { // a locked pin may have none
+                    if (p && namesCircuit(p->circuitText)) { // a locked pin may have none
                         name = p->circuitText;
                         break;
                     }

@@ -18,7 +18,7 @@
         { "pin": "5", "circuit": "+12V" },
         { "pin": "6", "circuit": "CAN 1 low" },
         { "pin": "7", "circuit": "CAN 2 low" },
-        { "pin": "8", "circuit": "" }
+        { "pin": "8", "circuit": "N/C" }
       ]
     }
   ]

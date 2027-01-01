@@ -280,7 +280,8 @@ are then in **Place > Connector Library...** with the built-in ones, and come wi
 pinout like those. A device keeps pin names, circuits, part numbers and pictures; wires, terminals
 and seals are left out (an assembly keeps those). Each is a `.json` file in a `devices` folder beside your
 library, or beside the shared library your edits go to. **Save to File...** and **Import...** in that
-dialog pass devices on to someone else. A device of yours with the same maker and name as a built-in
+dialog pass devices on to someone else. To correct one, add it to a sheet, change it there and use **Add Selection
+to Connector Library...** again: it offers to update the saved device. A device of yours with the same maker and name as a built-in
 one is used in its place; delete it to get the built-in one back.
 
 **Want yours to ship with the program?** Attach its file to the [Submit a connector](https://github.com/twisted-builds-llc/Twisted_Builds_Harness_Designer/issues/new?template=submit-a-connector.yml) form on GitHub.

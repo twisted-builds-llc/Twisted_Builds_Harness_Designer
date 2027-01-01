@@ -69,11 +69,12 @@ run the `screenshots`/`screenshot` test functions in `tests/app`.
   Parts Library is a dock with Save/Revert (`ui/LibraryPanel`, `MainWindow::refreshLibraryPanel/settleLibraryEdits`;
   anything else that changes `m_libraries` goes through `useLibraries`), #45 printed pinouts list used pins only
   (`Connector::printedPins`, `printedPinoutTables`; the Pinouts tab uses `pinoutTables`, every pin).
-  #31 built-in connectors (plan section 12): `resources/device-library/*.json` (205 devices, one file each, globbed into the
+  #31 built-in connectors (plan section 12): `resources/device-library/*.json` (207 devices, one file each, globbed into the
   binary; format and where they come from in its README; unverified; sorted by `Device::group`, four groups, then maker), `model/DeviceLibrary`, `ui/DeviceDialog`
   (Place > Connector Library, D), `SchematicView::addDevice`. The user's own devices are files in `devices` beside each library
-  (`libraryStore::listDevices`, `SaveDeviceDialog`; they go before built-in ones of the same id). Locked pinouts: `Connector::pinoutLocked`; anything that
+  (`libraryStore::listDevices`, `SaveDeviceDialog`, which also updates a saved one: `updatedDevice`, `updatableDevices`; they go before built-in ones of the same id). Locked pinouts: `Connector::pinoutLocked`; anything that
   changes pin names, circuits or the pin count asks `unlockPinoutToEdit` first. `Pin::makerColor` is for reference.
+  Unused pins in a device file are `N/C`, never blank (Dale; `Not documented` if the maker does not say); `namesCircuit()` keeps those off wires.
   Dale's connectors to ship: Dale saves device files (*Save to File...*) in `custom_connectors_to_include/` (git-ignored, a
   holding spot). To ship one, copy it to `resources/device-library/<id>.json` (the same id replaces the built-in one; it needs a
   `source` title and https link), run `tst_devicesui`, and update the device and plug counts here and in `CHANGELOG.md` and the

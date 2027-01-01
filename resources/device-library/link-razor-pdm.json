@@ -23,14 +23,14 @@
       },
       "pins": [
         { "pin": "1", "circuit": "High power out 2" },
-        { "pin": "2", "circuit": "" },
+        { "pin": "2", "circuit": "N/C" },
         { "pin": "3", "circuit": "CAN high" },
         { "pin": "4", "circuit": "Ignition switch" },
         { "pin": "5", "circuit": "Sensor 5V" },
         { "pin": "6", "circuit": "Sensor ground" },
         { "pin": "7", "circuit": "High power out 3" },
         { "pin": "8", "circuit": "High power out 2" },
-        { "pin": "9", "circuit": "" },
+        { "pin": "9", "circuit": "N/C" },
         { "pin": "10", "circuit": "CAN low" },
         { "pin": "11", "circuit": "Sensor 5V" },
         { "pin": "12", "circuit": "Sensor ground" },
@@ -46,7 +46,7 @@
         { "pin": "22", "circuit": "ADIO 3" },
         { "pin": "23", "circuit": "ADIO 5" },
         { "pin": "24", "circuit": "ADIO 7" },
-        { "pin": "25", "circuit": "" },
+        { "pin": "25", "circuit": "N/C" },
         { "pin": "26", "circuit": "High power out 4" }
       ]
     }

@@ -27,36 +27,36 @@
         { "pin": "2", "circuit": "CAN 1 low", "color": "blue" },
         { "pin": "3", "circuit": "+12V switched", "color": "pink/red" },
         { "pin": "4", "circuit": "Power ground", "color": "black" },
-        { "pin": "5", "circuit": "" },
-        { "pin": "6", "circuit": "" },
+        { "pin": "5", "circuit": "N/C" },
+        { "pin": "6", "circuit": "N/C" },
         { "pin": "7", "circuit": "Output 1", "color": "brown/black" },
-        { "pin": "8", "circuit": "" },
+        { "pin": "8", "circuit": "N/C" },
         { "pin": "9", "circuit": "Output 3", "color": "brown/green" },
-        { "pin": "10", "circuit": "" },
-        { "pin": "11", "circuit": "" },
-        { "pin": "12", "circuit": "" },
+        { "pin": "10", "circuit": "N/C" },
+        { "pin": "11", "circuit": "N/C" },
+        { "pin": "12", "circuit": "N/C" },
         { "pin": "13", "circuit": "+5V", "color": "orange" },
-        { "pin": "14", "circuit": "" },
-        { "pin": "15", "circuit": "" },
-        { "pin": "16", "circuit": "" },
-        { "pin": "17", "circuit": "" },
-        { "pin": "18", "circuit": "" },
-        { "pin": "19", "circuit": "" },
-        { "pin": "20", "circuit": "" },
-        { "pin": "21", "circuit": "" },
+        { "pin": "14", "circuit": "N/C" },
+        { "pin": "15", "circuit": "N/C" },
+        { "pin": "16", "circuit": "N/C" },
+        { "pin": "17", "circuit": "N/C" },
+        { "pin": "18", "circuit": "N/C" },
+        { "pin": "19", "circuit": "N/C" },
+        { "pin": "20", "circuit": "N/C" },
+        { "pin": "21", "circuit": "N/C" },
         { "pin": "22", "circuit": "Input 1", "color": "white" },
         { "pin": "23", "circuit": "Input 2", "color": "white/yellow" },
         { "pin": "24", "circuit": "Input 3", "color": "white/gray" },
         { "pin": "25", "circuit": "Input 4", "color": "white/violet" },
         { "pin": "26", "circuit": "Sensor ground", "color": "black/white" },
-        { "pin": "27", "circuit": "" },
-        { "pin": "28", "circuit": "" },
-        { "pin": "29", "circuit": "" },
+        { "pin": "27", "circuit": "N/C" },
+        { "pin": "28", "circuit": "N/C" },
+        { "pin": "29", "circuit": "N/C" },
         { "pin": "30", "circuit": "CAN 2 high", "color": "white" },
         { "pin": "31", "circuit": "CAN 2 low", "color": "blue" },
-        { "pin": "32", "circuit": "" },
-        { "pin": "33", "circuit": "" },
-        { "pin": "34", "circuit": "" }
+        { "pin": "32", "circuit": "N/C" },
+        { "pin": "33", "circuit": "N/C" },
+        { "pin": "34", "circuit": "N/C" }
       ]
     },
     {
@@ -69,10 +69,10 @@
         { "pin": "2", "circuit": "Power ground", "color": "black" },
         { "pin": "3", "circuit": "CAN high", "color": "white" },
         { "pin": "4", "circuit": "CAN low", "color": "blue" },
-        { "pin": "5", "circuit": "" },
-        { "pin": "6", "circuit": "" },
-        { "pin": "7", "circuit": "" },
-        { "pin": "8", "circuit": "" }
+        { "pin": "5", "circuit": "N/C" },
+        { "pin": "6", "circuit": "N/C" },
+        { "pin": "7", "circuit": "N/C" },
+        { "pin": "8", "circuit": "N/C" }
       ]
     },
     {
@@ -84,29 +84,29 @@
         { "pin": "3", "circuit": "Input 3", "color": "white/gray" },
         { "pin": "4", "circuit": "Input 4", "color": "white/violet" },
         { "pin": "5", "circuit": "Sensor ground", "color": "black/white" },
-        { "pin": "6", "circuit": "" }
+        { "pin": "6", "circuit": "N/C" }
       ]
     },
     {
       "label": "6L transmission",
       "description": "16-way round GM plug at the rear of the 6L80 / 6L90",
       "pins": [
-        { "pin": "1", "circuit": "" },
-        { "pin": "2", "circuit": "" },
+        { "pin": "1", "circuit": "N/C" },
+        { "pin": "2", "circuit": "N/C" },
         { "pin": "3", "circuit": "Park / Neutral signal", "color": "white" },
         { "pin": "4", "circuit": "Constant +12V", "color": "red" },
         { "pin": "5", "circuit": "Power ground", "color": "black" },
         { "pin": "6", "circuit": "Brake signal", "color": "brown/black" },
-        { "pin": "7", "circuit": "" },
-        { "pin": "8", "circuit": "" },
+        { "pin": "7", "circuit": "N/C" },
+        { "pin": "8", "circuit": "N/C" },
         { "pin": "9", "circuit": "Switched +12V", "color": "brown/green" },
         { "pin": "10", "circuit": "TCM CAN high", "color": "white" },
         { "pin": "11", "circuit": "TCM CAN low", "color": "blue" },
         { "pin": "12", "circuit": "Switched +12V", "color": "brown/green" },
         { "pin": "13", "circuit": "Terminating resistor", "color": "white/yellow" },
         { "pin": "14", "circuit": "Terminating resistor", "color": "white/yellow" },
-        { "pin": "15", "circuit": "" },
-        { "pin": "16", "circuit": "" }
+        { "pin": "15", "circuit": "N/C" },
+        { "pin": "16", "circuit": "N/C" }
       ]
     }
   ]

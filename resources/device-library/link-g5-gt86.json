@@ -21,7 +21,7 @@
         { "pin": "7", "circuit": "+5V out" },
         { "pin": "8", "circuit": "Ground" },
         { "pin": "9", "circuit": "+14V out" },
-        { "pin": "10", "circuit": "" },
+        { "pin": "10", "circuit": "N/C" },
         { "pin": "11", "circuit": "Analog volt 12" },
         { "pin": "12", "circuit": "Analog volt 11" },
         { "pin": "13", "circuit": "Analog volt 6" },

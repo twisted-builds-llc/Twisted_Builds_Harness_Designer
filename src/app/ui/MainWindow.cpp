@@ -1574,7 +1574,9 @@ void MainWindow::saveSelectionAsAssembly()
 void MainWindow::saveSelectionAsDevice()
 {
     const std::optional<Harness> selected = m_schematic->selectionAssembly(QString(), QString());
-    const std::vector<Connector> connectors = selected ? selected->connectors : std::vector<Connector>{};
+    std::vector<Connector> connectors = selected ? selected->connectors : std::vector<Connector>{};
+    for (Connector &c : connectors) // as shown in Properties: also its housing's from the parts library
+        c.picture = connectorPicture(m_document->model()->harness(), m_document->model()->library(), c);
     if (const QString problem = deviceProblem(connectors); !problem.isEmpty()) {
         if (connectors.empty())
             statusBar()->showMessage(problem, 5000);
@@ -1583,7 +1585,8 @@ void MainWindow::saveSelectionAsDevice()
         return;
     }
     const QString folder = m_libraries.writableFolder;
-    SaveDeviceDialog dialog(folder.isEmpty() ? tr("your library") : QDir::toNativeSeparators(folder), connectors, this);
+    SaveDeviceDialog dialog(folder.isEmpty() ? tr("your library") : QDir::toNativeSeparators(folder), connectors,
+                            updatableDevices(folder, connectors), this);
     while (dialog.exec() == QDialog::Accepted) { // back to the form, as filled in, until it is saved
         const Device device = dialog.device();
         if (!saveDeviceAsking(&dialog, folder, device))

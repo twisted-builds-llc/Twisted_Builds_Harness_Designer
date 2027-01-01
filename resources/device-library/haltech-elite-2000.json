@@ -97,8 +97,8 @@
         { "pin": "B22", "circuit": "Knock 2", "color": "gray/blue, shielded" },
         { "pin": "B23", "circuit": "CAN high", "color": "white" },
         { "pin": "B24", "circuit": "CAN low", "color": "blue" },
-        { "pin": "B25", "circuit": "" },
-        { "pin": "B26", "circuit": "" }
+        { "pin": "B25", "circuit": "N/C" },
+        { "pin": "B26", "circuit": "N/C" }
       ]
     },
     {

@@ -5,29 +5,29 @@
   "manufacturer": "GM",
   "name": "6L80 / 6L90 transmission",
   "shortName": "6L80",
-  "notes": "As Haltech's Ti6L loom wires it, with the wire colors of that loom. Pins without a circuit are not used by it. Check against the vehicle's diagram.",
+  "notes": "As Haltech's Ti6L loom wires it, with the wire colors of that loom. Pins marked N/C are not used by it. Check against the vehicle's diagram.",
   "source": { "title": "Haltech knowledge base article Nexus Ti6L, pinout tables", "url": "https://support.haltech.com/portal/en/kb/articles/nexus-ti6l-transmission-interface-kit-suits-gm-6l-series" },
   "connectors": [
     {
       "label": "16-pin",
       "description": "16-way round plug at the rear of the transmission",
       "pins": [
-        { "pin": "1", "circuit": "" },
-        { "pin": "2", "circuit": "" },
+        { "pin": "1", "circuit": "N/C" },
+        { "pin": "2", "circuit": "N/C" },
         { "pin": "3", "circuit": "Park / Neutral signal", "color": "white" },
         { "pin": "4", "circuit": "Constant +12V", "color": "red" },
         { "pin": "5", "circuit": "Power ground", "color": "black" },
         { "pin": "6", "circuit": "Brake signal", "color": "brown/black" },
-        { "pin": "7", "circuit": "" },
-        { "pin": "8", "circuit": "" },
+        { "pin": "7", "circuit": "N/C" },
+        { "pin": "8", "circuit": "N/C" },
         { "pin": "9", "circuit": "Switched +12V", "color": "brown/green" },
         { "pin": "10", "circuit": "TCM CAN high", "color": "white" },
         { "pin": "11", "circuit": "TCM CAN low", "color": "blue" },
         { "pin": "12", "circuit": "Switched +12V", "color": "brown/green" },
         { "pin": "13", "circuit": "Terminating resistor", "color": "white/yellow" },
         { "pin": "14", "circuit": "Terminating resistor", "color": "white/yellow" },
-        { "pin": "15", "circuit": "" },
-        { "pin": "16", "circuit": "" }
+        { "pin": "15", "circuit": "N/C" },
+        { "pin": "16", "circuit": "N/C" }
       ]
     }
   ]

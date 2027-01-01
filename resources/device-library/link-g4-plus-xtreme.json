@@ -86,7 +86,7 @@
         { "pin": "B11", "circuit": "Ignition 7", "color": "blue/black" },
         { "pin": "B12", "circuit": "Ignition 6", "color": "blue/green" },
         { "pin": "B13", "circuit": "Ignition 5", "color": "blue/yellow" },
-        { "pin": "B14", "circuit": "" },
+        { "pin": "B14", "circuit": "N/C" },
         { "pin": "B15", "circuit": "Analog volt 6", "color": "white/red" },
         { "pin": "B16", "circuit": "Analog volt 7", "color": "white/orange" },
         { "pin": "B17", "circuit": "Shield / ground", "color": "green" },

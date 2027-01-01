@@ -5,12 +5,15 @@
 #include "Document.h"
 #include "LibraryStore.h"
 #include "Preferences.h"
+#include "SelectionModel.h"
 #include "Translations.h"
 #include "commands/EditOps.h"
 #include "commands/EntityCommands.h"
 #include "io/HarnessJson.h"
 #include "model/Fragment.h"
 #include "model/Queries.h"
+#include "schematic/SchematicScene.h"
+#include "schematic/SchematicView.h"
 #include "ui/Format.h"
 #include "commands/HarnessCommands.h"
 #include "ui/properties/CablePanel.h"
@@ -30,7 +33,6 @@
 #include <QApplication>
 #include <QMessageBox>
 #include <QTimer>
-#include <QToolButton>
 #include <QAbstractItemView>
 #include <QClipboard>
 #include <QFile>
@@ -49,6 +51,7 @@
 #include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QToolButton>
 
 using namespace tbh;
 using namespace tbh::app;
@@ -1003,6 +1006,59 @@ private slots:
         // Another sheet without a list shows all pins (empty field).
         panel.setSchematicSheet(u"other"_s);
         QCOMPARE(field->text(), QString());
+    }
+
+    // The button beside "Pins on sheet" goes back and forth, also with nothing wired.
+    void wiredPinsButton()
+    {
+        Document doc;
+        Harness h = doc.model()->harness();
+        for (const QString &id : {u"c1"_s, u"c2"_s}) {
+            Connector c;
+            c.id = id;
+            c.label = id;
+            c.pins = {Pin{id + u"p1"_s, u"1"_s, {}, {}, {}, false, {}, {}, {}},
+                      Pin{id + u"p2"_s, u"2"_s, {}, {}, {}, false, {}, {}, {}}};
+            h.connectors.push_back(c);
+            h.schematic.placements[id] = {};
+        }
+        doc.model()->reset(h);
+        SelectionModel selection(doc.model());
+        SchematicView view(&doc, &selection);
+        ConnectorPanel panel(&doc);
+        connect(&panel, &ConnectorPanel::shownPinsRequested, &view,
+                [&](const QString &id, const QStringList &pins, bool all) {
+                    view.setShownPins(id, all ? std::nullopt : std::optional(pins));
+                });
+        panel.setSchematicSheet(view.schematicScene()->currentSheet());
+        panel.setConnector(u"c1"_s);
+        auto *button = panel.findChild<QToolButton *>(u"shownPinsButton"_s);
+        const auto &shown = [&]() -> const auto & { return doc.model()->placement(u"c1"_s)->shownPins; };
+        QCOMPARE(button->text(), u"Wired"_s);
+        for (int round = 0; round < 2; ++round) {
+            button->click();
+            QCOMPARE(shown().size(), size_t(1));
+            QVERIFY(shown().begin()->second.isEmpty());
+            QCOMPARE(button->text(), u"All"_s);
+            button->click();
+            QVERIFY(shown().empty());
+            QCOMPARE(button->text(), u"Wired"_s);
+        }
+        button->click();
+        doc.undoStack()->undo();
+        QCOMPARE(button->text(), u"Wired"_s);
+
+        // A wire drawn after that: Wired again, to bring its pin in.
+        button->click();
+        Wire w;
+        w.id = u"w"_s;
+        w.endA = PinRef{u"c1"_s, u"c1p2"_s};
+        w.endB = PinRef{u"c2"_s, u"c2p1"_s};
+        doc.model()->insert(w);
+        QCOMPARE(button->text(), u"Wired"_s);
+        button->click();
+        QCOMPARE(shown().begin()->second, QStringList{u"c1p2"_s});
+        QCOMPARE(button->text(), u"All"_s);
     }
 
     // #45: "Pins in print": used pins unless set; undoable.

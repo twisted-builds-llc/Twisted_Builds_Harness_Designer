@@ -18,6 +18,7 @@ class QPushButton;
 class QLineEdit;
 class QSpinBox;
 class QTableView;
+class QToolButton;
 
 namespace tbh {
 struct Connector;
@@ -126,6 +127,8 @@ private:
     void refreshBoots();
     void openPatternDialog();
     void commitShownPins();
+    // The button beside them: Wired, or All while only the wired pins are shown.
+    void refreshShownButton();
     // #45: the pins its printed pinout lists.
     void commitPrintedPins(PrintedPins printed);
     void refreshPicture();
@@ -157,6 +160,8 @@ private:
     QCheckBox *m_collapsed;
     QSpinBox *m_visibleRows;
     QLineEdit *m_shownPins; // pins shown on the current sheet, e.g. "1-25, 61"
+    QToolButton *m_shownButton;
+    bool m_onlyWired = false; // what m_shownButton goes by: the sheet shows just the wired pins
     QComboBox *m_printedPins; // #45
     QLineEdit *m_printList;
     QString m_sheet;

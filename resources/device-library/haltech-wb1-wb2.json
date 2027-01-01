@@ -40,7 +40,7 @@
         { "pin": "2", "circuit": "Heater +", "color": "gray" },
         { "pin": "3", "circuit": "Pump", "color": "red" },
         { "pin": "4", "circuit": "Cal", "color": "green" },
-        { "pin": "5", "circuit": "" },
+        { "pin": "5", "circuit": "N/C" },
         { "pin": "6", "circuit": "Nernst", "color": "black" },
         { "pin": "7", "circuit": "Pump", "color": "red" },
         { "pin": "8", "circuit": "Input", "color": "yellow" }

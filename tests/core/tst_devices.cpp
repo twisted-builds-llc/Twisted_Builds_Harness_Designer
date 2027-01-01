@@ -122,6 +122,90 @@ private slots:
         QVERIFY(again.pinoutLocked);
     }
 
+    // #31: a device changed in the drawing and saved over the old one.
+    void update()
+    {
+        const Device d = device();
+        Connector a = deviceConnector(d, 0);
+        a.label = u"Box 5 A-2"_s; // the second one in the drawing
+        QVERIFY(isFromDevice({a}, d));
+        a.pins[0].circuitText = u"Fan"_s;
+        a.pins[4].label = u"5b"_s;
+        const DeviceUpdate one = updatedDevice(d, {a});
+        QCOMPARE(one.replaced, QStringList{u"A"_s});
+        QCOMPARE(one.kept, QStringList{u"Stud"_s});
+        QVERIFY(one.added.isEmpty());
+        QCOMPARE(one.device.id, d.id);
+        QCOMPARE(one.device.plugs.size(), size_t(2));
+        QVERIFY(one.device.plugs[1] == d.plugs[1]);
+        const DevicePlug &plug = one.device.plugs[0];
+        QCOMPARE(plug.label, u"A"_s);
+        QCOMPARE(plug.description, u"5-pin"_s); // without the device's name
+        QCOMPARE(plug.pins[0].circuit, u"Fan"_s);
+        QCOMPARE(plug.face->rows, (QStringList{u"1 2 3"_s, u"4 5b"_s})); // still drawn, with the new name
+        QVERIFY(plug.picture.isEmpty());
+        QString error;
+        QVERIFY2(readDevice(writeDevice(one.device), &error), qPrintable(error));
+
+        // A photo takes the drawing's place. Firmware V2 names pin 2: that stays with the firmware.
+        Connector photo = deviceConnector(d, 0, u"V2"_s);
+        photo.picture = "photo";
+        const DeviceUpdate two = updatedDevice(d, {photo});
+        QVERIFY(!two.device.plugs[0].face);
+        QCOMPARE(two.device.plugs[0].picture, QByteArray("photo"));
+        QCOMPARE(two.device.plugs[0].pins[1].circuit, QString());
+        QCOMPARE(two.device.firmware[0].pins.at(u"2"_s), u"Out 2"_s);
+
+        // Nothing changed, nothing changes.
+        QVERIFY(updatedDevice(d, {deviceConnector(d, 0), deviceConnector(d, 1)}).device == d);
+
+        // Another connector is added to it, and does not pass for one of its own.
+        Connector other;
+        other.label = u"J7"_s;
+        other.pins.resize(1);
+        other.pins[0].label = u"1"_s;
+        QVERIFY(!isFromDevice({other}, d));
+        const DeviceUpdate three = updatedDevice(d, {other});
+        QCOMPARE(three.added, QStringList{u"J7"_s});
+        QCOMPARE(three.device.plugs.size(), size_t(3));
+    }
+
+    // The connector a device was first saved from, not one added from the library: found by its label
+    // or pinout, and a picture that only the saved one has is kept.
+    void updateFromTheFirstDrawing()
+    {
+        Connector c;
+        c.label = u"GM P01 Blue"_s;
+        for (const QString &name : {u"1"_s, u"2"_s, u"3"_s}) {
+            Pin p;
+            p.label = name;
+            p.circuitText = u"Circuit "_s + name;
+            c.pins.push_back(p);
+        }
+        Device d;
+        d.id = u"gm-p01"_s;
+        d.manufacturer = u"GM"_s;
+        d.name = u"P01 Blue Connector"_s;
+        d.shortName = u"GM P01 Blue"_s;
+        d.plugs = {plugFromConnector(c, d.shortName)};
+        QCOMPARE(deviceConnector(d, 0).label, u"GM P01 Blue"_s); // the name once, not twice
+        d.plugs[0].picture = "saved";
+        c.pins[2].circuitText = u"Corrected"_s; // 2 of 3 circuits are still the same
+        QVERIFY(isFromDevice({c}, d));
+        DeviceUpdate update = updatedDevice(d, {c});
+        QCOMPARE(update.device.plugs[0].pins[2].circuit, u"Corrected"_s);
+        QCOMPARE(update.device.plugs[0].picture, QByteArray("saved"));
+        c.label = u"C1"_s;
+        QVERIFY(isFromDevice({c}, d));
+        QCOMPARE(updatedDevice(d, {c}).replaced, QStringList{u"C1"_s});
+        c.picture = "new";
+        QCOMPARE(updatedDevice(d, {c}).device.plugs[0].picture, QByteArray("new"));
+        // Added from the library, its picture then removed: removed there too.
+        Connector placed = deviceConnector(d, 0);
+        placed.picture.clear();
+        QVERIFY(updatedDevice(d, {placed}).device.plugs[0].picture.isEmpty());
+    }
+
     void reads()
     {
         const Device d = device();

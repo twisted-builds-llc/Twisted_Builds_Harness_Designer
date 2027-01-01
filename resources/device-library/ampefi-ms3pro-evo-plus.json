@@ -100,22 +100,22 @@
         { "pin": "5", "circuit": "Digital I/O 4", "color": "brown/pink" },
         { "pin": "6", "circuit": "Digital I/O 2", "color": "brown/orange" },
         { "pin": "7", "circuit": "Analog in 8", "color": "light blue/violet" },
-        { "pin": "8", "circuit": "" },
-        { "pin": "9", "circuit": "" },
+        { "pin": "8", "circuit": "N/C" },
+        { "pin": "9", "circuit": "N/C" },
         { "pin": "10", "circuit": "Digital switched in 5", "color": "gray/orange" },
         { "pin": "11", "circuit": "Digital switched in 4", "color": "gray/pink" },
         { "pin": "12", "circuit": "Digital I/O 5", "color": "brown/red" },
         { "pin": "13", "circuit": "Digital I/O 3", "color": "brown/green" },
         { "pin": "14", "circuit": "Digital I/O 1", "color": "brown" },
         { "pin": "15", "circuit": "+5V reference 2", "color": "gray/black" },
-        { "pin": "16", "circuit": "" },
+        { "pin": "16", "circuit": "N/C" },
         { "pin": "17", "circuit": "Sensor return", "color": "black/white" },
         { "pin": "18", "circuit": "Sensor return", "color": "black/white" },
         { "pin": "19", "circuit": "Sensor return", "color": "black/white" },
         { "pin": "20", "circuit": "Sensor return", "color": "black/white" },
         { "pin": "21", "circuit": "Sensor return", "color": "black/white" },
         { "pin": "22", "circuit": "+5V reference 1", "color": "gray" },
-        { "pin": "23", "circuit": "" }
+        { "pin": "23", "circuit": "N/C" }
       ]
     }
   ]

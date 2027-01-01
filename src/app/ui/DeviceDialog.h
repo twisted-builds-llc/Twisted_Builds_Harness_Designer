@@ -70,18 +70,29 @@ private:
     QLabel *m_problems;
 };
 
-// What to call the device made of `connectors`, and where its pinout comes from.
+// What to call the device made of `connectors`, and where its pinout comes from; or which device they
+// are a new version of.
 class SaveDeviceDialog : public QDialog
 {
     Q_OBJECT
 
 public:
-    SaveDeviceDialog(const QString &libraryName, std::vector<Connector> connectors, QWidget *parent = nullptr);
+    // `existing`: the devices that can be updated (updatableDevices()). One in the user's own library
+    // that the connectors come from is picked to start with.
+    SaveDeviceDialog(const QString &libraryName, std::vector<Connector> connectors,
+                     std::vector<libraryStore::DeviceFile> existing = {}, QWidget *parent = nullptr);
 
     Device device() const;
 
 private:
+    const Device *updated() const; // the one to update; nullptr = a new device
+    void showTarget();
+
     std::vector<Connector> m_connectors;
+    std::vector<libraryStore::DeviceFile> m_existing;
+    QComboBox *m_target;
+    QLabel *m_changes; // which plugs are replaced, added and kept
+    QPushButton *m_save = nullptr;
     QLineEdit *m_maker;
     QLineEdit *m_name;
     QLineEdit *m_shortName;
@@ -94,6 +105,9 @@ private:
 
 // Why these connectors can't be saved as a device, or "".
 QString deviceProblem(const std::vector<Connector> &connectors);
+// The devices that saving these connectors can update: those in the library of `folder`, and built-in
+// ones the connectors were added from (one of the user's own then takes its place).
+std::vector<libraryStore::DeviceFile> updatableDevices(const QString &folder, const std::vector<Connector> &connectors);
 // Saves `device` in the library of `folder`, asking first if that replaces another or takes the
 // place of a built-in one. False if it was not saved; errors are shown.
 bool saveDeviceAsking(QWidget *parent, const QString &folder, const Device &device);

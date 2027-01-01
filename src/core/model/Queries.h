@@ -66,6 +66,10 @@ bool isLoomPoint(const Harness &harness, const LayoutNode &node);
 // sharedRefIds), in model order.
 std::vector<QString> wiresAtLayoutNode(const Harness &harness, const LayoutNode &node);
 
+// False for an empty circuit text and for what a pin with no circuit says instead: "N/C" (no connect),
+// or "Not documented" in a built-in device. These never name a wire or spread to other pins.
+bool namesCircuit(const QString &circuitText);
+
 // Circuit text copied across wires, only into empty fields. Each listed wire is taken
 // with its net: every wire reachable through splices (connector pins end the net).
 // The net's text is the first non-empty pin text, the listed wire's own pins first.
@@ -78,6 +82,7 @@ struct CircuitTextFill
     QSet<QString> connectorIds; // connectors whose pins changed
     QSet<QString> wireIds;      // wires whose name changed
 };
+// A pin that only has a placeholder (namesCircuit()) counts as empty.
 CircuitTextFill fillEmptyCircuitText(Harness &harness, const std::vector<QString> &wireIds);
 // A renamed circuit text follows across the nets of the listed wires (same nets as
 // fillEmptyCircuitText): every pin whose text is exactly `oldText` and every wire named

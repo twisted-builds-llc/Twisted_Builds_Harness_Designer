@@ -18,15 +18,15 @@
         { "pin": "4", "circuit": "Aux 14" },
         { "pin": "5", "circuit": "Digital 8" },
         { "pin": "6", "circuit": "Digital 9" },
-        { "pin": "7", "circuit": "" },
+        { "pin": "7", "circuit": "N/C" },
         { "pin": "8", "circuit": "Analog volt 8" },
         { "pin": "9", "circuit": "Signal ground" },
         { "pin": "10", "circuit": "+5V out" },
         { "pin": "11", "circuit": "Aux 8" },
         { "pin": "12", "circuit": "Aux 16" },
-        { "pin": "13", "circuit": "" },
+        { "pin": "13", "circuit": "N/C" },
         { "pin": "14", "circuit": "Digital 11" },
-        { "pin": "15", "circuit": "" },
+        { "pin": "15", "circuit": "N/C" },
         { "pin": "16", "circuit": "Temperature 4" }
       ]
     },

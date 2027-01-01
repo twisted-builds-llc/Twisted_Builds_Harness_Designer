@@ -40,7 +40,7 @@ struct PlugFace
 struct DevicePin
 {
     QString label;
-    QString circuit; // empty: not used, or not listed by the maker
+    QString circuit; // "N/C": not used (namesCircuit()); empty only in a user's own
     QString color;   // of the maker's own loom, e.g. "violet/brown"; empty = not given
 
     bool operator==(const DevicePin &) const = default;
@@ -106,6 +106,18 @@ QString deviceIdFor(const QString &text);
 // A connector drawn by the user as a plug of a device: its pins' names, circuits and maker colors,
 // part and picture. `deviceLabel` is left off the front of its label, where deviceConnector() puts it.
 DevicePlug plugFromConnector(const Connector &connector, const QString &deviceLabel);
+
+// True if the connectors look like they were added from `device`, or are those it was saved from.
+bool isFromDevice(const std::vector<Connector> &connectors, const Device &device);
+
+// `device` with its plugs as the connectors have them now. A connector that is none of its plugs is
+// added as a new one; plugs that none of the connectors is stay as they are.
+struct DeviceUpdate
+{
+    Device device;
+    QStringList replaced, added, kept; // plug labels
+};
+DeviceUpdate updatedDevice(const Device &device, const std::vector<Connector> &connectors);
 
 // True if every word of `query` is in the device's maker, name, group, kind or plugs.
 bool deviceMatches(const Device &device, const QString &query);

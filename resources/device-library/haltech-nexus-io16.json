@@ -51,8 +51,8 @@
         { "pin": "27", "circuit": "Sensor ground" },
         { "pin": "28", "circuit": "Sensor ground" },
         { "pin": "29", "circuit": "Sensor ground" },
-        { "pin": "30", "circuit": "" },
-        { "pin": "31", "circuit": "" },
+        { "pin": "30", "circuit": "N/C" },
+        { "pin": "31", "circuit": "N/C" },
         { "pin": "32", "circuit": "HBO 4" },
         { "pin": "33", "circuit": "HBO 5" },
         { "pin": "34", "circuit": "HBO 6" }

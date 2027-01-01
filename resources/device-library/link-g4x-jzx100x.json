@@ -35,8 +35,8 @@
       "description": "5-pin",
       "pins": [
         { "pin": "1", "circuit": "Comms ground", "color": "brown" },
-        { "pin": "2", "circuit": "", "color": "green" },
-        { "pin": "3", "circuit": "", "color": "white" },
+        { "pin": "2", "circuit": "N/C", "color": "green" },
+        { "pin": "3", "circuit": "N/C", "color": "white" },
         { "pin": "4", "circuit": "RS232-RX", "color": "gray" },
         { "pin": "5", "circuit": "RS232-TX", "color": "yellow" }
       ]

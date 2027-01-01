@@ -26,10 +26,10 @@
         { "pin": "2", "circuit": "Ground", "color": "black" },
         { "pin": "3", "circuit": "CAN high", "color": "white" },
         { "pin": "4", "circuit": "CAN low", "color": "blue" },
-        { "pin": "5", "circuit": "" },
-        { "pin": "6", "circuit": "" },
-        { "pin": "7", "circuit": "" },
-        { "pin": "8", "circuit": "" }
+        { "pin": "5", "circuit": "N/C" },
+        { "pin": "6", "circuit": "N/C" },
+        { "pin": "7", "circuit": "N/C" },
+        { "pin": "8", "circuit": "N/C" }
       ]
     },
     {

@@ -14,10 +14,10 @@
       "pins": [
         { "pin": "1", "circuit": "Signal ground" },
         { "pin": "2", "circuit": "+5V out" },
-        { "pin": "3", "circuit": "" },
-        { "pin": "4", "circuit": "" },
+        { "pin": "3", "circuit": "N/C" },
+        { "pin": "4", "circuit": "N/C" },
         { "pin": "5", "circuit": "Analog volt 12" },
-        { "pin": "6", "circuit": "" },
+        { "pin": "6", "circuit": "N/C" },
         { "pin": "7", "circuit": "Temperature 4" },
         { "pin": "8", "circuit": "Analog volt 11" }
       ]
@@ -40,7 +40,7 @@
         { "pin": "1", "circuit": "Ground", "color": "brown" },
         { "pin": "2", "circuit": "CAN 2 low", "color": "green" },
         { "pin": "3", "circuit": "CAN 2 high", "color": "white" },
-        { "pin": "4", "circuit": "", "color": "gray" },
+        { "pin": "4", "circuit": "N/C", "color": "gray" },
         { "pin": "5", "circuit": "+14V", "color": "yellow" }
       ]
     }

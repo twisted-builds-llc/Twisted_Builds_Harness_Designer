@@ -22,10 +22,10 @@
         { "pin": "8", "circuit": "Digital 1" },
         { "pin": "9", "circuit": "Ground" },
         { "pin": "10", "circuit": "Aux 16" },
-        { "pin": "11", "circuit": "" },
-        { "pin": "12", "circuit": "" },
-        { "pin": "13", "circuit": "" },
-        { "pin": "14", "circuit": "" },
+        { "pin": "11", "circuit": "N/C" },
+        { "pin": "12", "circuit": "N/C" },
+        { "pin": "13", "circuit": "N/C" },
+        { "pin": "14", "circuit": "N/C" },
         { "pin": "15", "circuit": "Analog volt 12" },
         { "pin": "16", "circuit": "Analog volt 6" }
       ]

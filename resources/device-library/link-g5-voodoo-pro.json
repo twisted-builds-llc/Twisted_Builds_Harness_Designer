@@ -157,11 +157,11 @@
       "description": "Round 6-pin, Link plug CANF 101-0020",
       "pins": [
         { "pin": "1", "circuit": "Ground", "color": "brown" },
-        { "pin": "2", "circuit": "", "color": "blue" },
+        { "pin": "2", "circuit": "N/C", "color": "blue" },
         { "pin": "3", "circuit": "CAN 1 high", "color": "white" },
         { "pin": "4", "circuit": "CAN 1 low", "color": "green" },
         { "pin": "5", "circuit": "K-Line", "color": "yellow" },
-        { "pin": "6", "circuit": "", "color": "gray" }
+        { "pin": "6", "circuit": "N/C", "color": "gray" }
       ]
     }
   ]

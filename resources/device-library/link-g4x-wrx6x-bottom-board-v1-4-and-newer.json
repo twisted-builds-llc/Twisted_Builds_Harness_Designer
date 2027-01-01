@@ -39,7 +39,7 @@
         { "pin": "3", "circuit": "Analog volt 11" },
         { "pin": "4", "circuit": "Analog volt 10" },
         { "pin": "5", "circuit": "Analog volt 7" },
-        { "pin": "6", "circuit": "" },
+        { "pin": "6", "circuit": "N/C" },
         { "pin": "7", "circuit": "Aux 10" },
         { "pin": "8", "circuit": "Aux 9" }
       ]

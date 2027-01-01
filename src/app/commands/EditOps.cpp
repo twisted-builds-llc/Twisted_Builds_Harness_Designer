@@ -446,7 +446,7 @@ std::unique_ptr<QUndoCommand> updateConnector(HarnessModel *model, const Connect
     QSet<QString> retexted;
     std::vector<std::pair<QString, QString>> renames; // pin id, its old text
     for (const Pin &pin : updated.pins) {
-        if (pin.circuitText.isEmpty())
+        if (!namesCircuit(pin.circuitText))
             continue;
         const auto old = std::find_if(current->pins.begin(), current->pins.end(),
                                       [&](const Pin &p) { return p.id == pin.id; });

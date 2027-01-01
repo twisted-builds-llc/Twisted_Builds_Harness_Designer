@@ -736,6 +736,7 @@ ConnectorPanel::ConnectorPanel(Document *document, QWidget *parent)
     , m_collapsed(new QCheckBox(tr("Collapsed"), this))
     , m_visibleRows(new QSpinBox(this))
     , m_shownPins(new QLineEdit(this))
+    , m_shownButton(new QToolButton(this))
     , m_printedPins(new QComboBox(this))
     , m_printList(new QLineEdit(this))
     , m_pins(new PinTableModel(document, this))
@@ -775,15 +776,18 @@ ConnectorPanel::ConnectorPanel(Document *document, QWidget *parent)
     m_shownPins->setToolTip(tr("Pins of this connector shown on the current schematic sheet, e.g. \"1-25, 61\". "
                                "Leave empty to show all. Show other pins on another sheet (Also Show on "
                                "Sheet); each wire is drawn on a sheet that shows its pin."));
-    auto *wiredOnly = new QToolButton(this);
-    wiredOnly->setText(tr("Wired"));
-    wiredOnly->setToolTip(tr("Show only the pins that have wires on this sheet"));
-    wiredOnly->setAccessibleName(tr("Show only wired pins on this sheet"));
+    m_shownButton->setObjectName(QStringLiteral("shownPinsButton"));
     auto *shownRow = new QHBoxLayout;
     shownRow->addWidget(m_shownPins, 1);
-    shownRow->addWidget(wiredOnly);
-    connect(wiredOnly, &QToolButton::clicked, this, [this] {
-        if (const Connector *c = m_document->model()->find<Connector>(m_id))
+    shownRow->addWidget(m_shownButton);
+    refreshShownButton();
+    connect(m_shownButton, &QToolButton::clicked, this, [this] {
+        const Connector *c = m_document->model()->find<Connector>(m_id);
+        if (!c)
+            return;
+        if (m_onlyWired)
+            emit shownPinsRequested(m_id, {}, true);
+        else
             emit shownPinsRequested(m_id, wiredPinIds(m_document->model()->harness(), *c), false);
     });
 
@@ -957,6 +961,13 @@ ConnectorPanel::ConnectorPanel(Document *document, QWidget *parent)
         if (kind == EntityKind::Connector && id == m_id)
             refresh();
     });
+    const auto wiresChanged = [this](EntityKind kind) {
+        if (kind == EntityKind::Wire)
+            refreshShownButton();
+    };
+    connect(model, &HarnessModel::entityAdded, this, wiresChanged);
+    connect(model, &HarnessModel::entityRemoved, this, wiresChanged);
+    connect(model, &HarnessModel::entityChanged, this, wiresChanged);
     connect(model, &HarnessModel::placementChanged, this, [this](const QString &key) {
         if (key == m_id)
             refresh();
@@ -1010,6 +1021,8 @@ void ConnectorPanel::refresh()
     const QStringList *shown = p ? p->shownPinsOn(m_document->model()->harness().schematic.resolvedSheetId(m_sheet))
                                  : nullptr;
     m_shownPins->setText(shown ? shownPinsText(*c, *shown) : QString());
+    m_shownPins->setPlaceholderText(shown ? tr("No pins") : tr("All pins"));
+    refreshShownButton();
     m_printedPins->setCurrentIndex(m_printedPins->findData(int(c->printedPins)));
     m_printList->setVisible(c->printedPins == PrintedPins::Chosen);
     m_printList->setText(shownPinsText(*c, c->printPinIds));
@@ -1021,6 +1034,24 @@ void ConnectorPanel::refreshPicture()
     const HarnessModel *model = m_document->model();
     m_premadeRow->setRowVisible(
         m_picture, m_picture->setPicture(c ? connectorPicture(model->harness(), model->library(), *c) : QByteArray()));
+}
+
+void ConnectorPanel::refreshShownButton()
+{
+    const Harness &h = m_document->model()->harness();
+    const Connector *c = m_document->model()->find<Connector>(m_id);
+    const SchematicPlacement *p = m_document->model()->placement(m_id);
+    const QStringList *shown = c && p ? p->shownPinsOn(h.schematic.resolvedSheetId(m_sheet)) : nullptr;
+    QStringList wired = shown ? wiredPinIds(h, *c) : QStringList();
+    QStringList listed = shown ? *shown : QStringList();
+    wired.sort();
+    listed.sort();
+    m_onlyWired = shown && listed == wired;
+    m_shownButton->setText(m_onlyWired ? tr("All") : tr("Wired"));
+    m_shownButton->setToolTip(m_onlyWired ? tr("Show every pin on this sheet again")
+                                          : tr("Show only the pins that have wires"));
+    m_shownButton->setAccessibleName(m_onlyWired ? tr("Show all pins on this sheet")
+                                                 : tr("Show only wired pins on this sheet"));
 }
 
 void ConnectorPanel::setSchematicSheet(const QString &sheetId)

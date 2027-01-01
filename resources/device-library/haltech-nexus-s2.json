@@ -26,10 +26,10 @@
         { "pin": "A2", "circuit": "Injector 2", "color": "blue/black" },
         { "pin": "A3", "circuit": "Injector 3", "color": "blue/brown" },
         { "pin": "A4", "circuit": "Injector 4", "color": "blue/red" },
-        { "pin": "A5", "circuit": "" },
-        { "pin": "A6", "circuit": "" },
-        { "pin": "A7", "circuit": "" },
-        { "pin": "A8", "circuit": "" },
+        { "pin": "A5", "circuit": "N/C" },
+        { "pin": "A6", "circuit": "N/C" },
+        { "pin": "A7", "circuit": "N/C" },
+        { "pin": "A8", "circuit": "N/C" },
         { "pin": "A9", "circuit": "DPO 1", "color": "violet/black" },
         { "pin": "A10", "circuit": "Battery ground input", "color": "black" },
         { "pin": "A11", "circuit": "Battery ground input", "color": "black" },
@@ -52,10 +52,10 @@
         { "pin": "A28", "circuit": "Ignition 2", "color": "yellow/red" },
         { "pin": "A29", "circuit": "Ignition 3", "color": "yellow/orange" },
         { "pin": "A30", "circuit": "Ignition 4", "color": "yellow/green" },
-        { "pin": "A31", "circuit": "" },
-        { "pin": "A32", "circuit": "" },
-        { "pin": "A33", "circuit": "" },
-        { "pin": "A34", "circuit": "" }
+        { "pin": "A31", "circuit": "N/C" },
+        { "pin": "A32", "circuit": "N/C" },
+        { "pin": "A33", "circuit": "N/C" },
+        { "pin": "A34", "circuit": "N/C" }
       ]
     },
     {

@@ -40,7 +40,7 @@
         { "pin": "1", "circuit": "Ground", "color": "brown" },
         { "pin": "2", "circuit": "CAN 2 low", "color": "green" },
         { "pin": "3", "circuit": "CAN 2 high", "color": "white" },
-        { "pin": "4", "circuit": "", "color": "gray" },
+        { "pin": "4", "circuit": "N/C", "color": "gray" },
         { "pin": "5", "circuit": "+14V", "color": "yellow" }
       ]
     }

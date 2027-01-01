@@ -48,7 +48,7 @@
         { "pin": "A23", "circuit": "CAN high", "color": "white" },
         { "pin": "A24", "circuit": "CAN low", "color": "blue" },
         { "pin": "A25", "circuit": "CAN supply", "color": "pink/brown" },
-        { "pin": "A26", "circuit": "" },
+        { "pin": "A26", "circuit": "N/C" },
         { "pin": "A27", "circuit": "Ignition 1", "color": "yellow/black" },
         { "pin": "A28", "circuit": "Ignition 2", "color": "yellow/red" },
         { "pin": "A29", "circuit": "Ignition 3", "color": "yellow/orange" },
@@ -75,9 +75,9 @@
       },
       "pins": [
         { "pin": "C1", "circuit": "Crank", "color": "yellow" },
-        { "pin": "C2", "circuit": "" },
+        { "pin": "C2", "circuit": "N/C" },
         { "pin": "C3", "circuit": "Cam", "color": "yellow" },
-        { "pin": "C4", "circuit": "" },
+        { "pin": "C4", "circuit": "N/C" },
         { "pin": "C5", "circuit": "Inputs / SPI 1", "color": "gray/brown" },
         { "pin": "C6", "circuit": "Inputs / SPI 2", "color": "gray/red" },
         { "pin": "C7", "circuit": "Inputs / SPI 3", "color": "gray/orange" },
@@ -94,8 +94,8 @@
         { "pin": "C18", "circuit": "APP 2", "color": "white/red" },
         { "pin": "C19", "circuit": "Transmission", "color": "gray/pink" },
         { "pin": "C20", "circuit": "Transmission / VSS", "color": "gray/light green" },
-        { "pin": "C21", "circuit": "" },
-        { "pin": "C22", "circuit": "" },
+        { "pin": "C21", "circuit": "N/C" },
+        { "pin": "C22", "circuit": "N/C" },
         { "pin": "C23", "circuit": "Knock odd", "color": "black/blue" },
         { "pin": "C24", "circuit": "Knock even", "color": "black/green" },
         { "pin": "C25", "circuit": "+5V sensor supply", "color": "orange" },
@@ -154,7 +154,7 @@
         { "pin": "A", "circuit": "Ground", "color": "black" },
         { "pin": "B", "circuit": "Ignition 7", "color": "yellow/violet" },
         { "pin": "C", "circuit": "Ignition 5", "color": "yellow/brown" },
-        { "pin": "D", "circuit": "" },
+        { "pin": "D", "circuit": "N/C" },
         { "pin": "E", "circuit": "Ground", "color": "black" },
         { "pin": "F", "circuit": "Ignition 3", "color": "yellow/orange" },
         { "pin": "G", "circuit": "Ignition 1", "color": "yellow/black" },
@@ -168,7 +168,7 @@
         { "pin": "A", "circuit": "Ground", "color": "black" },
         { "pin": "B", "circuit": "Ignition 2", "color": "yellow/red" },
         { "pin": "C", "circuit": "Ignition 4", "color": "yellow/green" },
-        { "pin": "D", "circuit": "" },
+        { "pin": "D", "circuit": "N/C" },
         { "pin": "E", "circuit": "Ground", "color": "black" },
         { "pin": "F", "circuit": "Ignition 6", "color": "yellow/blue" },
         { "pin": "G", "circuit": "Ignition 8", "color": "yellow/gray" },
@@ -186,7 +186,7 @@
         { "pin": "E", "circuit": "APP 2", "color": "white/red" },
         { "pin": "F", "circuit": "+5V", "color": "orange" },
         { "pin": "G", "circuit": "Brake", "color": "light green/brown" },
-        { "pin": "H", "circuit": "" }
+        { "pin": "H", "circuit": "N/C" }
       ]
     },
     {
@@ -202,9 +202,9 @@
         { "pin": "7", "circuit": "Throttle TPS 1", "color": "white/orange" },
         { "pin": "8", "circuit": "Throttle TPS 2", "color": "white/black" },
         { "pin": "9", "circuit": "Brake", "color": "light green/brown" },
-        { "pin": "10", "circuit": "" },
-        { "pin": "11", "circuit": "" },
-        { "pin": "12", "circuit": "" }
+        { "pin": "10", "circuit": "N/C" },
+        { "pin": "11", "circuit": "N/C" },
+        { "pin": "12", "circuit": "N/C" }
       ]
     },
     {
@@ -234,7 +234,7 @@
         { "pin": "G", "circuit": "SPI 2", "color": "gray/red" },
         { "pin": "H", "circuit": "SPI 3", "color": "gray/orange" },
         { "pin": "J", "circuit": "SPI 4", "color": "gray/yellow" },
-        { "pin": "K", "circuit": "" }
+        { "pin": "K", "circuit": "N/C" }
       ]
     },
     {

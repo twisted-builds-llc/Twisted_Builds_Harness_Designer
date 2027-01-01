@@ -11,15 +11,15 @@
       "label": "DB9",
       "description": "9-pin D-sub",
       "pins": [
-        { "pin": "1", "circuit": "" },
+        { "pin": "1", "circuit": "Not documented" },
         { "pin": "2", "circuit": "CAN low" },
-        { "pin": "3", "circuit": "" },
-        { "pin": "4", "circuit": "" },
-        { "pin": "5", "circuit": "" },
-        { "pin": "6", "circuit": "" },
+        { "pin": "3", "circuit": "Not documented" },
+        { "pin": "4", "circuit": "Not documented" },
+        { "pin": "5", "circuit": "Not documented" },
+        { "pin": "6", "circuit": "Not documented" },
         { "pin": "7", "circuit": "CAN high" },
-        { "pin": "8", "circuit": "" },
-        { "pin": "9", "circuit": "" }
+        { "pin": "8", "circuit": "Not documented" },
+        { "pin": "9", "circuit": "Not documented" }
       ]
     }
   ]

@@ -391,7 +391,8 @@ void DeviceDialog::showDevice()
                                   : u"<a href=\"%1\">%2</a>"_s.arg(d->sourceUrl.toHtmlEscaped(), title));
         if (const auto *file = current(); !file->path.isEmpty())
             about << (file->libraryFolder.isEmpty()
-                          ? tr("Added to your library")
+                          ? tr("Added to your library. To change it, add it to a sheet, edit it there and use Edit > "
+                               "Add Selection to Connector Library.")
                           : tr("From the library in %1").arg(QDir::toNativeSeparators(file->libraryFolder)))
                          .toHtmlEscaped();
         if (!d->notes.isEmpty())
@@ -447,9 +448,13 @@ void DeviceDialog::updateAdd()
     m_add->setEnabled(device() && !plugs().empty());
 }
 
-SaveDeviceDialog::SaveDeviceDialog(const QString &libraryName, std::vector<Connector> connectors, QWidget *parent)
+SaveDeviceDialog::SaveDeviceDialog(const QString &libraryName, std::vector<Connector> connectors,
+                                   std::vector<libraryStore::DeviceFile> existing, QWidget *parent)
     : QDialog(parent)
     , m_connectors(std::move(connectors))
+    , m_existing(std::move(existing))
+    , m_target(new QComboBox(this))
+    , m_changes(new QLabel(this))
     , m_maker(new QLineEdit(this))
     , m_name(new QLineEdit(this))
     , m_shortName(new QLineEdit(this))
@@ -487,7 +492,24 @@ SaveDeviceDialog::SaveDeviceDialog(const QString &libraryName, std::vector<Conne
     m_notes->setPlaceholderText(tr("Optional, anything to know before wiring"));
     m_notes->setTabChangesFocus(true);
     m_notes->setFixedHeight(QFontMetrics(m_notes->font()).lineSpacing() * 3 + 12);
+    m_target->setObjectName(u"deviceTarget"_s);
+    m_target->addItem(tr("A new device"), -1);
+    int start = 0;
+    for (size_t i = 0; i < m_existing.size(); ++i) {
+        const auto &[device, path, folder] = m_existing[i];
+        m_target->addItem(path.isEmpty() ? tr("Update %1 (built in)").arg(device.fullName())
+                                         : tr("Update %1").arg(device.fullName()),
+                          int(i));
+        if (start == 0 && !path.isEmpty() && isFromDevice(m_connectors, device))
+            start = m_target->count() - 1;
+    }
+    m_target->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon); // names can be long
+    m_changes->setWordWrap(true);
+    m_changes->setTextFormat(Qt::PlainText);
     auto *form = new QFormLayout;
+    form->addRow(tr("Save &as:"), m_target);
+    form->addRow(m_changes);
+    form->setRowVisible(m_target, !m_existing.empty());
     form->addRow(tr("&Maker:"), m_maker);
     form->addRow(tr("&Device:"), m_name);
     form->addRow(tr("S&hort name:"), m_shortName);
@@ -497,16 +519,19 @@ SaveDeviceDialog::SaveDeviceDialog(const QString &libraryName, std::vector<Conne
     form->addRow(tr("&Link:"), m_sourceUrl);
     form->addRow(tr("&Notes:"), m_notes);
     auto *buttons = new QDialogButtonBox(QDialogButtonBox::Save | QDialogButtonBox::Cancel, this);
-    QPushButton *save = buttons->button(QDialogButtonBox::Save);
-    save->setEnabled(false);
-    const auto updateSave = [this, save] {
-        save->setEnabled(!m_maker->text().trimmed().isEmpty() && !m_name->text().trimmed().isEmpty()
+    m_save = buttons->button(QDialogButtonBox::Save);
+    m_save->setEnabled(false);
+    const auto updateSave = [this] {
+        m_save->setEnabled(!m_maker->text().trimmed().isEmpty() && !m_name->text().trimmed().isEmpty()
                          && m_kind->currentIndex() >= 0 && m_group->currentIndex() >= 0);
     };
     for (QLineEdit *edit : {m_maker, m_name})
-        connect(edit, &QLineEdit::textChanged, save, updateSave);
+        connect(edit, &QLineEdit::textChanged, this, updateSave);
     for (QComboBox *box : {m_kind, m_group})
-        connect(box, &QComboBox::currentIndexChanged, save, updateSave);
+        connect(box, &QComboBox::currentIndexChanged, this, updateSave);
+    connect(m_target, &QComboBox::currentIndexChanged, this, &SaveDeviceDialog::showTarget);
+    m_target->setCurrentIndex(start);
+    showTarget();
     connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
     auto *layout = new QVBoxLayout(this);
@@ -516,21 +541,67 @@ SaveDeviceDialog::SaveDeviceDialog(const QString &libraryName, std::vector<Conne
     resize(480, layout->hasHeightForWidth() ? layout->totalHeightForWidth(480) : sizeHint().height());
 }
 
+const Device *SaveDeviceDialog::updated() const
+{
+    const int index = m_target->currentData().toInt();
+    return index < 0 ? nullptr : &m_existing[size_t(index)].device;
+}
+
+void SaveDeviceDialog::showTarget()
+{
+    const Device *d = updated();
+    const Device blank;
+    const Device &from = d ? *d : blank;
+    m_maker->setText(from.manufacturer);
+    m_name->setText(from.name);
+    m_shortName->setText(from.shortName);
+    m_kind->setCurrentIndex(d ? m_kind->findData(int(d->kind)) : -1);
+    m_group->setCurrentIndex(d ? m_group->findData(int(d->group)) : -1);
+    m_sourceTitle->setText(from.sourceTitle);
+    m_sourceUrl->setText(from.sourceUrl);
+    m_notes->setPlainText(from.notes);
+    m_save->setText(d ? tr("&Update") : tr("&Save"));
+    QStringList changes;
+    if (d) {
+        const DeviceUpdate update = updatedDevice(*d, m_connectors);
+        if (!update.replaced.isEmpty())
+            changes << tr("Replaced with the selection: %1.").arg(update.replaced.join(u", "_s));
+        if (!update.added.isEmpty())
+            changes << tr("Added to the device: %1.").arg(update.added.join(u", "_s));
+        if (!update.kept.isEmpty())
+            changes << tr("Stays as it is: %1.").arg(update.kept.join(u", "_s));
+    }
+    m_changes->setText(changes.join(u'\n'));
+    m_changes->setVisible(d);
+}
+
 Device SaveDeviceDialog::device() const
 {
-    Device d;
+    const Device *old = updated();
+    Device d = old ? updatedDevice(*old, m_connectors).device : Device{};
     d.manufacturer = m_maker->text().trimmed();
     d.name = m_name->text().trimmed();
     d.shortName = m_shortName->text().trimmed();
-    d.id = deviceIdFor(d.fullName());
+    if (!old) // an update keeps its id, so a corrected name does not make a second one
+        d.id = deviceIdFor(d.fullName());
     d.kind = DeviceKind(m_kind->currentData().toInt());
     d.group = DeviceGroup(m_group->currentData().toInt());
     d.sourceTitle = m_sourceTitle->text().trimmed();
     d.sourceUrl = m_sourceUrl->text().trimmed();
     d.notes = m_notes->toPlainText().trimmed();
-    for (const Connector &c : m_connectors)
-        d.plugs.push_back(plugFromConnector(c, d.shortName.isEmpty() ? d.name : d.shortName));
+    if (!old)
+        for (const Connector &c : m_connectors)
+            d.plugs.push_back(plugFromConnector(c, d.shortName.isEmpty() ? d.name : d.shortName));
     return d;
+}
+
+std::vector<libraryStore::DeviceFile> updatableDevices(const QString &folder, const std::vector<Connector> &connectors)
+{
+    std::vector<libraryStore::DeviceFile> devices = libraryStore::listDevices();
+    std::erase_if(devices, [&](const libraryStore::DeviceFile &d) {
+        return d.path.isEmpty() ? !isFromDevice(connectors, d.device) : d.libraryFolder != folder;
+    });
+    return devices;
 }
 
 QString deviceProblem(const std::vector<Connector> &connectors)
@@ -561,8 +632,10 @@ bool saveDeviceAsking(QWidget *parent, const QString &folder, const Device &devi
     }
     const std::vector<Device> &builtIn = libraryStore::builtInDevices();
     QString question;
-    if (QFile::exists(libraryStore::devicePath(folder, device.id)))
-        question = DeviceDialog::tr("Your library already has %1. Replace it?").arg(device.fullName());
+    if (const QString path = libraryStore::devicePath(folder, device.id); QFile::exists(path)) {
+        const std::optional<Device> old = libraryStore::readDeviceFile(path, nullptr); // may be named differently
+        question = DeviceDialog::tr("Your library already has %1. Replace it?").arg((old ? *old : device).fullName());
+    }
     else if (std::any_of(builtIn.begin(), builtIn.end(), [&](const Device &d) { return d.id == deviceIdFor(device.id); }))
         question = DeviceDialog::tr("%1 is built in. Use this one in its place? Deleting it brings the built-in one back.")
                        .arg(device.fullName());

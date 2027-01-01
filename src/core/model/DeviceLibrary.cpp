@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "model/DeviceLibrary.h"
 
+#include "model/Queries.h"
+
 #include <QCoreApplication>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QRegularExpression>
 #include <QSet>
 
 #include <algorithm>
@@ -86,6 +89,80 @@ QString faceProblem(const PlugFace &face, const QSet<QString> &pins)
         }
     }
     return placed.size() == pins.size() ? QString() : Tr::tr("the face leaves out some pins");
+}
+
+QString deviceLabel(const Device &device)
+{
+    return device.shortName.isEmpty() ? device.name : device.shortName;
+}
+
+// What a connector made from the plug is called: "M150 A". A plug that already has the device's name
+// in front ("GM P01 Blue" of the GM P01 Blue) does not get it twice.
+QString connectorLabel(const Device &device, const DevicePlug &plug)
+{
+    const QString front = deviceLabel(device);
+    return plug.label == front || plug.label.startsWith(front + u' ') ? plug.label : front + u' ' + plug.label;
+}
+
+QString connectorDescription(const Device &device, const DevicePlug &plug)
+{
+    return plug.description.isEmpty() ? device.fullName() : device.fullName() + u". "_s + plug.description;
+}
+
+// The same pin names, and most of the circuits.
+bool isSamePinout(const Connector &connector, const DevicePlug &plug)
+{
+    if (connector.pins.size() != plug.pins.size())
+        return false;
+    size_t same = 0;
+    bool named = false;
+    for (size_t i = 0; i < plug.pins.size(); ++i) {
+        if (connector.pins[i].label != plug.pins[i].label)
+            return false;
+        if (connector.pins[i].circuitText == plug.pins[i].circuit) {
+            ++same;
+            named = named || namesCircuit(plug.pins[i].circuit);
+        }
+    }
+    return named && same * 2 > plug.pins.size();
+}
+
+constexpr int kSureScore = 3;
+// How sure it is that `connector` is this plug; 0 = it is not.
+int plugScore(const Connector &connector, const Device &device, const DevicePlug &plug)
+{
+    // A second one in the drawing was numbered: "M150 A-2".
+    static const QRegularExpression number(u"-\\d+$"_s);
+    const QString label = connector.label.trimmed();
+    const QString first = QString(label).remove(number);
+    auto isCalled = [&](const QString &name) { return label == name || first == name; };
+    int score = isCalled(connectorLabel(device, plug)) ? kSureScore + 1 : isCalled(plug.label) ? 1 : 0;
+    if (isSamePinout(connector, plug))
+        score += kSureScore;
+    return score;
+}
+
+// The plug's drawing with its pins renamed as on the connector; nullopt if they no longer fit it.
+std::optional<PlugFace> renamedFace(const DevicePlug &plug, const Connector &connector)
+{
+    if (!plug.face || plug.pins.size() != connector.pins.size())
+        return std::nullopt;
+    std::map<QString, QString> names;
+    for (size_t i = 0; i < plug.pins.size(); ++i) {
+        const QString &name = connector.pins[i].label;
+        if (name.contains(u' ') || name == u".")
+            return std::nullopt;
+        names[plug.pins[i].label] = name;
+    }
+    PlugFace face = *plug.face;
+    for (QString &row : face.rows) {
+        QStringList labels = places(row);
+        for (QString &label : labels)
+            if (const auto it = names.find(label); it != names.end())
+                label = it->second;
+        row = labels.join(u' ');
+    }
+    return face;
 }
 
 } // namespace
@@ -315,6 +392,77 @@ DevicePlug plugFromConnector(const Connector &connector, const QString &deviceLa
     return plug;
 }
 
+bool isFromDevice(const std::vector<Connector> &connectors, const Device &device)
+{
+    return !connectors.empty() && std::all_of(connectors.begin(), connectors.end(), [&](const Connector &c) {
+        return std::any_of(device.plugs.begin(), device.plugs.end(), [&](const DevicePlug &plug) {
+            return plugScore(c, device, plug) >= kSureScore || c.description == connectorDescription(device, plug);
+        });
+    });
+}
+
+DeviceUpdate updatedDevice(const Device &device, const std::vector<Connector> &connectors)
+{
+    DeviceUpdate update{device, {}, {}, {}};
+    std::vector<bool> taken(device.plugs.size());
+    for (const Connector &c : connectors) {
+        size_t best = device.plugs.size();
+        int bestScore = 0;
+        for (size_t i = 0; i < device.plugs.size(); ++i) {
+            const int score = taken[i] ? 0 : plugScore(c, device, device.plugs[i]);
+            if (score > bestScore) {
+                best = i;
+                bestScore = score;
+            }
+        }
+        DevicePlug plug = plugFromConnector(c, deviceLabel(device));
+        const bool placed = c.description.startsWith(device.fullName()); // from the library, not drawn
+        if (placed) { // deviceConnector() puts the name there again
+            plug.description = c.description.mid(device.fullName().size());
+            if (plug.description.startsWith(u". "))
+                plug.description.remove(0, 2);
+        }
+        if (best == device.plugs.size()) {
+            update.added << plug.label;
+            update.device.plugs.push_back(std::move(plug));
+            continue;
+        }
+        const DevicePlug &old = device.plugs[best];
+        taken[best] = true;
+        if (bestScore != kSureScore) // found by its label: without the number or name put there
+            plug.label = old.label;
+        if (old.face && (plug.picture.isEmpty() ? !placed : plug.picture == plugFaceSvg(*old.face))) {
+            plug.face = renamedFace(old, c); // a drawing, made from the pins
+            plug.picture.clear();
+        } else if (plug.picture.isEmpty() && !placed) {
+            plug.picture = old.picture; // never had it, so it was not removed either
+        }
+        // What later firmware adds stays there, not in the pinout as first published.
+        for (DevicePin &pin : plug.pins) {
+            const auto before = std::find_if(old.pins.begin(), old.pins.end(),
+                                             [&](const DevicePin &p) { return p.label == pin.label; });
+            if (before != old.pins.end()
+                && std::any_of(device.firmware.begin(), device.firmware.end(), [&](const DeviceFirmware &f) {
+                       const auto it = f.pins.find(pin.label);
+                       return it != f.pins.end() && it->second == pin.circuit;
+                   }))
+                pin.circuit = before->circuit;
+        }
+        update.replaced << plug.label;
+        update.device.plugs[best] = std::move(plug);
+    }
+    for (size_t i = 0; i < device.plugs.size(); ++i)
+        if (!taken[i])
+            update.kept << device.plugs[i].label;
+    QSet<QString> pins;
+    for (const DevicePlug &plug : update.device.plugs)
+        for (const DevicePin &pin : plug.pins)
+            pins.insert(pin.label);
+    for (DeviceFirmware &f : update.device.firmware)
+        std::erase_if(f.pins, [&](const auto &pin) { return !pins.contains(pin.first); });
+    return update;
+}
+
 bool deviceMatches(const Device &device, const QString &query)
 {
     QStringList text{device.manufacturer, device.name, deviceGroupName(device.group), deviceKindName(device.kind)};
@@ -344,12 +492,10 @@ Connector deviceConnector(const Device &device, size_t plug, const QString &firm
     const DevicePlug &from = device.plugs[plug];
     Connector c;
     c.id = newId();
-    c.label = (device.shortName.isEmpty() ? device.name : device.shortName) + u' ' + from.label;
+    c.label = connectorLabel(device, from);
     c.partNumber = from.partNumber;
     c.manufacturer = from.manufacturer;
-    c.description = device.fullName();
-    if (!from.description.isEmpty())
-        c.description += u". "_s + from.description;
+    c.description = connectorDescription(device, from);
     c.gender = from.gender;
     QStringList notes;
     if (!device.sourceTitle.isEmpty())

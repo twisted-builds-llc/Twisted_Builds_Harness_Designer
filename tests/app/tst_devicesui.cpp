@@ -105,6 +105,8 @@ private slots:
             QVERIFY2(readDevice(writeDevice(d), nullptr) == d, qPrintable(d.id));
             QVERIFY2(d.sourceUrl.startsWith(u"https://"_s), qPrintable(d.id));
             for (size_t i = 0; i < d.plugs.size(); ++i) {
+                for (const DevicePin &pin : d.plugs[i].pins) // N/C if not used, never blank
+                    QVERIFY2(!pin.circuit.trimmed().isEmpty(), qPrintable(d.id + u' ' + pin.label));
                 h.connectors.push_back(deviceConnector(d, i));
                 if (d.plugs[i].face)
                     QVERIFY2(!partImage::size(h.connectors.back().picture).isEmpty(), qPrintable(d.id));
@@ -198,8 +200,9 @@ private slots:
     {
         SaveDeviceDialog save(u"your library"_s, {});
         const QList<QComboBox *> boxes = save.findChildren<QComboBox *>();
-        QCOMPARE(boxes.size(), 2);
-        QComboBox *kind = boxes[0], *group = boxes[1];
+        QCOMPARE(boxes.size(), 3);
+        QVERIFY(boxes[0]->isHidden()); // nothing to update
+        QComboBox *kind = boxes[1], *group = boxes[2];
         QCOMPARE(kind->currentIndex(), -1);
         QCOMPARE(group->currentIndex(), -1);
         save.findChildren<QLineEdit *>()[0]->setText(u"GM"_s);
@@ -242,7 +245,7 @@ private slots:
         // Later firmware names pin A26 (row 25).
         auto *pins = dialog.findChild<QTableWidget *>();
         QCOMPARE(pins->rowCount(), 34);
-        QCOMPARE(pins->item(25, 1)->text(), QString());
+        QCOMPARE(pins->item(25, 1)->text(), u"N/C"_s);
         QComboBox *firmware = nullptr;
         for (QComboBox *combo : dialog.findChildren<QComboBox *>())
             if (combo->findData(u"Phase One"_s) >= 0)
@@ -388,7 +391,7 @@ private slots:
         fields[0]->setText(u"Acme"_s);
         fields[1]->setText(u"Box 9"_s);
         for (QComboBox *box : save.findChildren<QComboBox *>())
-            box->setCurrentIndex(1);
+            box->setCurrentIndex(box->count() > 1 ? 1 : 0);
         QVERIFY(button(save, u"Save"_s)->isEnabled());
         QVERIFY(saveDeviceAsking(nullptr, {}, save.device()));
         const QString path = libraryStore::devicePath({}, u"acme-box-9"_s);
@@ -419,6 +422,54 @@ private slots:
         button(dialog, u"Delete..."_s)->click();
         QVERIFY(!QFile::exists(path));
         QCOMPARE(libraryStore::listDevices().size(), libraryStore::builtInDevices().size());
+    }
+
+    // Changed in the drawing and saved over the old one, under a corrected name: still one device.
+    void updateOwnDevice()
+    {
+        Device mine = *byId(u"motec-m150"_s);
+        mine.id = u"acme-bxo"_s;
+        mine.manufacturer = u"Acme"_s;
+        mine.name = u"Bxo"_s;
+        mine.shortName.clear();
+        mine.notes = u"Mind the gap."_s;
+        QVERIFY(libraryStore::saveDevice({}, mine, nullptr));
+        Connector c = deviceConnector(mine, 1);
+        c.pins[0].circuitText = u"Corrected"_s;
+        c.picture = "photo";
+        SaveDeviceDialog save(u"your library"_s, {c}, updatableDevices({}, {c}));
+        auto *target = save.findChild<QComboBox *>(u"deviceTarget"_s);
+        QCOMPARE(target->currentText(), u"Update Acme Bxo"_s);
+        QVERIFY(button(save, u"Update"_s)->isEnabled()); // filled in from the saved one
+        QCOMPARE(save.device().notes, u"Mind the gap."_s);
+        save.findChildren<QLineEdit *>()[1]->setText(u"Box"_s);
+        answer(QMessageBox::Yes);
+        QVERIFY(saveDeviceAsking(nullptr, {}, save.device()));
+        QCOMPARE(libraryStore::listDevices().size(), libraryStore::builtInDevices().size() + 1);
+        const auto read = libraryStore::readDeviceFile(libraryStore::devicePath({}, u"acme-bxo"_s), nullptr);
+        QVERIFY(read);
+        QCOMPARE(read->name, u"Box"_s);
+        QCOMPARE(read->plugs.size(), size_t(4));
+        QCOMPARE(read->plugs[1].pins[0].circuit, u"Corrected"_s);
+        QCOMPARE(read->plugs[1].picture, QByteArray("photo"));
+        QVERIFY(read->plugs[0] == mine.plugs[0]);
+
+        target->setCurrentIndex(0); // a new device after all: blank
+        QVERIFY(!button(save, u"Save"_s)->isEnabled());
+        QCOMPARE(save.device().plugs.size(), size_t(1));
+    }
+
+    // Dale's GM P01 plugs come with their pictures.
+    void picturesShipped()
+    {
+        for (const QString &id : {u"gm-gm-p01-blue-connector"_s, u"gm-gm-p01-red-connector"_s}) {
+            const Device *d = byId(id);
+            QVERIFY(d);
+            const Connector c = deviceConnector(*d, 0);
+            QCOMPARE(c.pins.size(), size_t(80));
+            QVERIFY(!partImage::size(c.picture).isEmpty());
+        }
+        QCOMPARE(deviceConnector(*byId(u"gm-gm-p01-blue-connector"_s), 0).label, u"GM P01 Blue"_s);
     }
 
     // One with a built-in device's id takes its place until it is deleted; a bad file is named.
@@ -467,7 +518,9 @@ private slots:
             dialog->findChildren<QLineEdit *>()[0]->setText(u"Mine"_s);
             dialog->findChildren<QLineEdit *>()[1]->setText(u"Box"_s);
             for (QComboBox *box : dialog->findChildren<QComboBox *>())
-                box->setCurrentIndex(1);
+                if (box->objectName() != u"deviceTarget") // stays a new device; the M150 is only offered
+                    box->setCurrentIndex(1);
+            QCOMPARE(dialog->findChild<QComboBox *>(u"deviceTarget"_s)->count(), 2);
             dialog->accept();
         });
         save->trigger();
@@ -517,6 +570,16 @@ private slots:
         save.show();
         QTest::qWait(50);
         QVERIFY(save.grab().save(dir + u"/device-save.png"_s));
+        const Device gm = *byId(u"gm-gm-p01-blue-connector"_s);
+        QVERIFY(libraryStore::saveDevice({}, gm, nullptr));
+        SaveDeviceDialog update(u"your library"_s, {deviceConnector(gm, 0)}, updatableDevices({}, {deviceConnector(gm, 0)}));
+        update.show();
+        QTest::qWait(50);
+        QVERIFY(update.grab().save(dir + u"/device-update.png"_s));
+        dialog.reload(gm.id);
+        dialog.findChild<QLineEdit *>()->setText(u"p01"_s);
+        QTest::qWait(50);
+        QVERIFY(dialog.grab().save(dir + u"/device-gm.png"_s));
         Document document;
         SelectionModel selection(document.model());
         SchematicView view(&document, &selection);

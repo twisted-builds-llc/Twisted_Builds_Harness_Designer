@@ -1,0 +1,341 @@
+{
+    "connectors": [
+        {
+            "label": "GM P01 Blue",
+            "picture": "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",
+            "pins": [
+                {
+                    "circuit": "PCM Ground",
+                    "pin": "1"
+                },
+                {
+                    "circuit": "Crankshaft Position Sensor 12V power",
+                    "pin": "2"
+                },
+                {
+                    "circuit": "Injector 3 Ground Control",
+                    "pin": "3"
+                },
+                {
+                    "circuit": "Injector 2 Ground Control",
+                    "pin": "4"
+                },
+                {
+                    "circuit": "N/C",
+                    "pin": "5"
+                },
+                {
+                    "circuit": "N/C",
+                    "pin": "6"
+                },
+                {
+                    "circuit": "N/C",
+                    "pin": "7"
+                },
+                {
+                    "circuit": "N/C",
+                    "pin": "8"
+                },
+                {
+                    "circuit": "N/C",
+                    "pin": "9"
+                },
+                {
+                    "circuit": "N/C",
+                    "pin": "10"
+                },
+                {
+                    "circuit": "Knock Sensor Signal Rear",
+                    "pin": "11"
+                },
+                {
+                    "circuit": "Crankshaft Position Sensor Signal",
+                    "pin": "12"
+                },
+                {
+                    "circuit": "N/C",
+                    "pin": "13"
+                },
+                {
+                    "circuit": "N/C",
+                    "pin": "14"
+                },
+                {
+                    "circuit": "N/C",
+                    "pin": "15"
+                },
+                {
+                    "circuit": "N/C",
+                    "pin": "16"
+                },
+                {
+                    "circuit": "Transmission Range Signal B",
+                    "pin": "17"
+                },
+                {
+                    "circuit": "Transmission Range Signal C",
+                    "pin": "18"
+                },
+                {
+                    "circuit": "PCM Key On 12v Signal (Ignition Switch)",
+                    "pin": "19"
+                },
+                {
+                    "circuit": "PCM 12V Constant Battery Supply",
+                    "pin": "20"
+                },
+                {
+                    "circuit": "Crankshaft Position Sensor Ground",
+                    "pin": "21"
+                },
+                {
+                    "circuit": "N/C",
+                    "pin": "22"
+                },
+                {
+                    "circuit": "Sensor Ground",
+                    "pin": "23"
+                },
+                {
+                    "circuit": "N/C",
+                    "pin": "24"
+                },
+                {
+                    "circuit": "HO2S Signal Low Bank 2 Sensor 2",
+                    "pin": "25"
+                },
+                {
+                    "circuit": "HO2S Signal Low Bank 2 Sensor 1",
+                    "pin": "26"
+                },
+                {
+                    "circuit": "N/C",
+                    "pin": "27"
+                },
+                {
+                    "circuit": "HO2S Signal Low Bank 1 Sensor 2",
+                    "pin": "28"
+                },
+                {
+                    "circuit": "HO2S Signal Low Bank 1 Sensor 1",
+                    "pin": "29"
+                },
+                {
+                    "circuit": "Engine Coolant Level Switch",
+                    "pin": "30"
+                },
+                {
+                    "circuit": "N/C",
+                    "pin": "31"
+                },
+                {
+                    "circuit": "PRND A Input",
+                    "pin": "32"
+                },
+                {
+                    "circuit": "TCC Brake Switch",
+                    "pin": "33"
+                },
+                {
+                    "circuit": "PRND P Input",
+                    "pin": "34"
+                },
+                {
+                    "circuit": "Clutch Swith Signal",
+                    "pin": "35"
+                },
+                {
+                    "circuit": "Injector 1 Ground Control",
+                    "pin": "36"
+                },
+                {
+                    "circuit": "Injector 6 Ground Control",
+                    "pin": "37"
+                },
+                {
+                    "circuit": "N/C",
+                    "pin": "38"
+                },
+                {
+                    "circuit": "N/C",
+                    "pin": "39"
+                },
+                {
+                    "circuit": "PCM Ground",
+                    "pin": "40"
+                },
+                {
+                    "circuit": "Sensor Ground",
+                    "pin": "41"
+                },
+                {
+                    "circuit": "N/C",
+                    "pin": "42"
+                },
+                {
+                    "circuit": "Injector 7 Ground Control",
+                    "pin": "43"
+                },
+                {
+                    "circuit": "Injector 4 Ground Control",
+                    "pin": "44"
+                },
+                {
+                    "circuit": "Fuel Tank Pressure Sensor 5V",
+                    "pin": "45"
+                },
+                {
+                    "circuit": "Throttle Position 5V",
+                    "pin": "46"
+                },
+                {
+                    "circuit": "MAP Sensor 5V",
+                    "pin": "47"
+                },
+                {
+                    "circuit": "EGR Position 5V",
+                    "pin": "48"
+                },
+                {
+                    "circuit": "N/C",
+                    "pin": "49"
+                },
+                {
+                    "circuit": "N/C",
+                    "pin": "50"
+                },
+                {
+                    "circuit": "Knock Sensor Signal Front",
+                    "pin": "51"
+                },
+                {
+                    "circuit": "N/C",
+                    "pin": "52"
+                },
+                {
+                    "circuit": "Fuel Tank Pressure Sensor GND",
+                    "pin": "53"
+                },
+                {
+                    "circuit": "Throttle Position GND",
+                    "pin": "54"
+                },
+                {
+                    "circuit": "EGR Position Signal",
+                    "pin": "55"
+                },
+                {
+                    "circuit": "N/C",
+                    "pin": "56"
+                },
+                {
+                    "circuit": "PCM 12V Constant Battery Supply",
+                    "pin": "57"
+                },
+                {
+                    "circuit": "Serial Data (Circuit 1049, originally DK GRN)",
+                    "pin": "58"
+                },
+                {
+                    "circuit": "Serial Data (Circuit 710, originally Yellow)",
+                    "pin": "59"
+                },
+                {
+                    "circuit": "MAP Sensor GND",
+                    "pin": "60"
+                },
+                {
+                    "circuit": "Camshaft Position Sensor GND",
+                    "pin": "61"
+                },
+                {
+                    "circuit": "N/C",
+                    "pin": "62"
+                },
+                {
+                    "circuit": "Engine Coolant Temp Sensor GND",
+                    "pin": "63"
+                },
+                {
+                    "circuit": "N/C",
+                    "pin": "64"
+                },
+                {
+                    "circuit": "HO2S Signal High Bank 2 Sensor 2",
+                    "pin": "65"
+                },
+                {
+                    "circuit": "HO2S Signal High Bank 2 Sensor 1",
+                    "pin": "66"
+                },
+                {
+                    "circuit": "N/C",
+                    "pin": "67"
+                },
+                {
+                    "circuit": "HO2S Signal High Bank 1 Sensor 2",
+                    "pin": "68"
+                },
+                {
+                    "circuit": "HO2S Signal High Bank 1 Sensor 1",
+                    "pin": "69"
+                },
+                {
+                    "circuit": "Low Oil Level Switch",
+                    "pin": "70"
+                },
+                {
+                    "circuit": "N/C",
+                    "pin": "71"
+                },
+                {
+                    "circuit": "PRND B Input",
+                    "pin": "72"
+                },
+                {
+                    "circuit": "Camshaft Position Sensor Signal",
+                    "pin": "73"
+                },
+                {
+                    "circuit": "Engine Coolant Temp Sensor Signal",
+                    "pin": "74"
+                },
+                {
+                    "circuit": "PCM Key On 12v Signal (Ignition Switch)",
+                    "pin": "75"
+                },
+                {
+                    "circuit": "Injector 5 Ground Control",
+                    "pin": "76"
+                },
+                {
+                    "circuit": "Injector 8 Ground Control",
+                    "pin": "77"
+                },
+                {
+                    "circuit": "N/C",
+                    "pin": "78"
+                },
+                {
+                    "circuit": "3-2 Shift Solenoid Control",
+                    "pin": "79"
+                },
+                {
+                    "circuit": "Fuel Level Sensor GND",
+                    "pin": "80"
+                }
+            ]
+        }
+    ],
+    "group": "factory-ecu",
+    "id": "gm-gm-p01-blue-connector",
+    "kind": "ecu",
+    "manufacturer": "GM",
+    "name": "GM P01 Blue Connector",
+    "notes": "GM P01 Blue Connector diagram from a 1999 Chevrolet K1500 with a 5.3L",
+    "shortName": "GM P01 Blue",
+    "source": {
+        "title": "Lemons Manuals 1999 K1500 5.3L",
+        "url": "https://lemon-manuals.la/Chevrolet/1999/K%201500%20Truck%204WD%20V8-5.3L%20VIN%20T/Repair%20and%20Diagnosis/#Diagrams/Connector%20Views/Engine%20Control%20Module/C1/"
+    }
+}

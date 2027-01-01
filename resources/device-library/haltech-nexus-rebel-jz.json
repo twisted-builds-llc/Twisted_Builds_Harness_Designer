@@ -82,7 +82,7 @@
         { "pin": "C6", "circuit": "Spare / SPI 2", "color": "gray/red" },
         { "pin": "C7", "circuit": "Home 2 (non VVT-i only)", "color": "yellow" },
         { "pin": "C8", "circuit": "Flex Fuel", "color": "gray/yellow" },
-        { "pin": "C9", "circuit": "" },
+        { "pin": "C9", "circuit": "N/C" },
         { "pin": "C10", "circuit": "Cabin / AVI 1", "color": "white" },
         { "pin": "C11", "circuit": "Cabin / AVI 2", "color": "white/yellow" },
         { "pin": "C12", "circuit": "Fuel pressure", "color": "white/gray" },
@@ -92,7 +92,7 @@
         { "pin": "C16", "circuit": "Throttle TPS 2", "color": "white/black" },
         { "pin": "C17", "circuit": "Accel Pedal Pos 1", "color": "white/brown" },
         { "pin": "C18", "circuit": "Accel Pedal Pos 2", "color": "white/red" },
-        { "pin": "C19", "circuit": "" },
+        { "pin": "C19", "circuit": "N/C" },
         { "pin": "C20", "circuit": "Transmission / VSS", "color": "gray/light green" },
         { "pin": "C21", "circuit": "CAN 2 high", "color": "white" },
         { "pin": "C22", "circuit": "CAN 2 low", "color": "blue" },
@@ -183,8 +183,8 @@
         { "pin": "8", "circuit": "Throttle / TPS 2", "color": "white/black" },
         { "pin": "9", "circuit": "Brake signal", "color": "light green/brown" },
         { "pin": "10", "circuit": "Switched +12V", "color": "red/green" },
-        { "pin": "11", "circuit": "" },
-        { "pin": "12", "circuit": "" }
+        { "pin": "11", "circuit": "N/C" },
+        { "pin": "12", "circuit": "N/C" }
       ]
     },
     {
@@ -217,8 +217,8 @@
         { "pin": "8", "circuit": "Ignition 7 (R3 only)", "color": "yellow/violet" },
         { "pin": "9", "circuit": "Ignition 8 (R3 only)", "color": "yellow/gray" },
         { "pin": "10", "circuit": "Power ground", "color": "black" },
-        { "pin": "11", "circuit": "" },
-        { "pin": "12", "circuit": "" }
+        { "pin": "11", "circuit": "N/C" },
+        { "pin": "12", "circuit": "N/C" }
       ]
     },
     {
@@ -231,7 +231,7 @@
         { "pin": "4", "circuit": "Power ground", "color": "black" },
         { "pin": "5", "circuit": "Ignition switch", "color": "pink" },
         { "pin": "6", "circuit": "Switched +12V", "color": "red/green" },
-        { "pin": "7", "circuit": "" },
+        { "pin": "7", "circuit": "N/C" },
         { "pin": "8", "circuit": "AVI 1", "color": "white" },
         { "pin": "9", "circuit": "Power ground", "color": "black" },
         { "pin": "10", "circuit": "AVI 2", "color": "white/yellow" },
@@ -243,7 +243,7 @@
         { "pin": "16", "circuit": "Sensor ground", "color": "black/white" },
         { "pin": "17", "circuit": "DPO 6", "color": "violet/green" },
         { "pin": "18", "circuit": "CTS gauge", "color": "green/red" },
-        { "pin": "19", "circuit": "" },
+        { "pin": "19", "circuit": "N/C" },
         { "pin": "20", "circuit": "DPO 3", "color": "violet/red" },
         { "pin": "21", "circuit": "Brake signal", "color": "light green/brown" },
         { "pin": "22", "circuit": "SPI 1", "color": "gray/brown" },

@@ -671,6 +671,41 @@ private slots:
         QCOMPARE(h2.connectors[0].pins[0].circuitText, u"GND"_s);
     }
 
+    // "N/C" is no circuit: wired up, the pin takes the other end's text and the wire is not called N/C.
+    void fillEmptyCircuitTextPassesOverNoConnect()
+    {
+        auto make = [](const QString &a, const QString &b) {
+            Harness h;
+            for (const auto &[id, text] : {std::pair{u"a"_s, a}, {u"b"_s, b}}) {
+                Connector c;
+                c.id = id;
+                c.pins.resize(1);
+                c.pins[0].id = id + u"1"_s;
+                c.pins[0].circuitText = text;
+                h.connectors.push_back(c);
+            }
+            Wire w;
+            w.id = u"w"_s;
+            w.endA = PinRef{u"a"_s, u"a1"_s};
+            w.endB = PinRef{u"b"_s, u"b1"_s};
+            h.wires = {w};
+            return h;
+        };
+        Harness h = make(u"N/C"_s, u"Fan"_s);
+        fillEmptyCircuitText(h, {u"w"_s});
+        QCOMPARE(h.connectors[0].pins[0].circuitText, u"Fan"_s);
+        QCOMPARE(h.wires[0].name, u"Fan"_s);
+        h = make(u"N/C"_s, u"Fan"_s);
+        h.connectors[0].pinoutLocked = true; // its own text stays
+        fillEmptyCircuitText(h, {u"w"_s});
+        QCOMPARE(h.connectors[0].pins[0].circuitText, u"N/C"_s);
+        QCOMPARE(h.wires[0].name, u"Fan"_s);
+        h = make(u"N/C"_s, QString());
+        fillEmptyCircuitText(h, {u"w"_s});
+        QCOMPARE(h.connectors[1].pins[0].circuitText, QString());
+        QCOMPARE(h.wires[0].name, QString());
+    }
+
     void fillEmptyCircuitTextNeverOverwrites()
     {
         // Both pins have text (user renamed one side): nothing changes.
