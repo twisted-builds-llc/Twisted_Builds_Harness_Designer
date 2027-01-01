@@ -862,6 +862,13 @@ private slots:
         QCOMPARE(bom.cables[0].kind, CableLine::Kind::ShieldBraid);
         QCOMPARE(bom.cables[0].lengthMm, 750.0);
         QCOMPARE(bom.cables[0].lengthWithWasteMm, 787.5);
+        // Typed for the whole cable, 1000 mm: braid is cut from stock, so 1000 * 1.05 = 1050.
+        Harness typed = h;
+        typed.wires[0].lengthOverrideMm = 1000.0;
+        typed.wires[3].lengthOverrideMm = 1000.0;
+        const Bom typedBom = buildBom(typed, bomLibrary());
+        QCOMPARE(typedBom.cables[0].lengthMm, 1000.0);
+        QCOMPARE(typedBom.cables[0].lengthWithWasteMm, 1050.0);
         QCOMPARE(bom.flaggedCount(), buildBom(bomSample(), bomLibrary()).flaggedCount() + 1);
         const auto shield = std::find_if(bom.cutList.begin(), bom.cutList.end(),
                                          [](const CutLine &c) { return c.wireId == u"w2"_s; });

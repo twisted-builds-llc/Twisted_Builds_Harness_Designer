@@ -378,7 +378,9 @@ Bom buildBom(const Harness &harness, const Library &library)
         }
         if (lengthMm) {
             line.lengthMm += *lengthMm;
-            const double wasteFactor = manuallyTyped ? 1.0 : 1.0 + settings.wasteFactorWirePercent / 100.0;
+            // Only a bought cable is ordered at the length typed; braid is cut from stock, like wire.
+            const bool exact = manuallyTyped && c.source == CableSource::Bought;
+            const double wasteFactor = exact ? 1.0 : 1.0 + settings.wasteFactorWirePercent / 100.0;
             line.lengthWithWasteMm += *lengthMm * wasteFactor;
         } else {
             ++line.piecesWithoutLength;

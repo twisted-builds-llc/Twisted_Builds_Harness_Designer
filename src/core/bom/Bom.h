@@ -81,7 +81,7 @@ QString cutLineNote(const CutLine &line, const QString &notRouted, const QString
 // A bought cable, or the braid / foil of a built shielded cable, by part number. Each cable
 // is one piece as long as the run its conductors share (calc::cableRunLengthMm), rounded up
 // like wires, or as typed for it (calc::cableTypedLengthMm). A typed bought-cable length is exact;
-// automatically calculated cable lengths include the harness waste factor.
+// calculated lengths, and shield braid always, include the harness waste factor.
 struct CableLine
 {
     enum class Kind { Cable, Coax, ShieldBraid };
@@ -91,7 +91,7 @@ struct CableLine
     int pieces = 0;
     int piecesWithoutLength = 0; // no run length (calc::cableRunLengthMm): not in lengthMm
     double lengthMm = 0;
-    double lengthWithWasteMm = 0; // auto lengths include waste; typed bought-cable lengths are exact
+    double lengthWithWasteMm = 0; // with waste, but for typed bought-cable lengths
 };
 
 struct SleevingLine
