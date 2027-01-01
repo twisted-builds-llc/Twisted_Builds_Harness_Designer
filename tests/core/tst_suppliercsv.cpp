@@ -154,6 +154,8 @@ private slots:
         row("contact", "Contacts,SOCKET SIZE 16,,16-20 AWG", SupplierPartType::Terminal);
         row("wire size only", ",SOLID NICKEL,-,20 AWG", SupplierPartType::Terminal);
         row("boot", ",HEAT SHRINK BOOT 90 DEG,,", SupplierPartType::Boot);
+        row("splice category", "Terminals - Wire Splice Connectors,22-18 AWG RED,2,18-22 AWG", SupplierPartType::Splice);
+        row("butt splice", ",CONN BUTT SPLICE 16-14 AWG,,", SupplierPartType::Splice);
         row("unknown", ",RELAY 12V,,", SupplierPartType::Skip);
     }
     void types()

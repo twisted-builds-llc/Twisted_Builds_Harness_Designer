@@ -11,6 +11,7 @@
 class QFormLayout;
 class QCheckBox;
 class QComboBox;
+class QCompleter;
 class QGroupBox;
 class QLabel;
 class QLineEdit;
@@ -127,11 +128,15 @@ public:
 
 private:
     void commit();
+    void refreshPart(const Splice &splice);
 
     Document *m_document;
     QString m_id;
     QLineEdit *m_label;
     QLineEdit *m_partNumber;
+    QCompleter *m_parts;    // the library's splices (#47)
+    QLabel *m_partFit;      // what the part takes and whether its wires fit
+    QCheckBox *m_buildUp;
     QComboBox *m_symbol;
     QLineEdit *m_bodyDiameter; // the splice's own size, optional
     QLineEdit *m_bodyLength;

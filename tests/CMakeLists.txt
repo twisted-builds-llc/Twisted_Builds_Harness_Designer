@@ -59,6 +59,7 @@ tbh_add_test(tst_connectionpoints SOURCES app/tst_connectionpoints.cpp LIBS tbh_
 tbh_add_test(tst_filefolders SOURCES app/tst_filefolders.cpp LIBS tbh_app_lib)
 tbh_add_test(tst_identsui SOURCES app/tst_identsui.cpp LIBS tbh_app_lib)
 tbh_add_test(tst_coaxui SOURCES app/tst_coaxui.cpp LIBS tbh_app_lib)
+tbh_add_test(tst_splicesui SOURCES app/tst_splicesui.cpp LIBS tbh_app_lib)
 tbh_add_test(tst_contactsui SOURCES app/tst_contactsui.cpp LIBS tbh_app_lib)
 tbh_add_test(tst_devicesui SOURCES app/tst_devicesui.cpp LIBS tbh_app_lib)
 tbh_add_test(tst_supplierimport SOURCES app/tst_supplierimport.cpp LIBS tbh_app_lib)

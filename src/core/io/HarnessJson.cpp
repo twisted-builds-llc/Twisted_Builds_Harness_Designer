@@ -60,6 +60,7 @@ constexpr EnumName<BootKind> kBootKinds[] = {{BootKind::Straight, "straight"}, {
 constexpr EnumName<PinPartKind> kPinPartKinds[] = {{PinPartKind::Terminal, "terminal"},
                                                    {PinPartKind::Seal, "seal"},
                                                    {PinPartKind::Plug, "plug"}};
+constexpr EnumName<SpliceStyle> kSpliceStyles[] = {{SpliceStyle::Butt, "butt"}, {SpliceStyle::Parallel, "parallel"}};
 constexpr EnumName<PremadeKind> kPremadeKinds[] = {{PremadeKind::Pigtail, "pigtail"},
                                                    {PremadeKind::PatchCord, "patchCord"}};
 constexpr EnumName<SpliceCoveringKind> kCoveringKinds[] = {{SpliceCoveringKind::HeatShrink, "heatShrink"},
@@ -562,6 +563,7 @@ Splice readSplice(ObjectReader r)
     s.points = readConnectionPoints(r);
     s.bodyDiameterMm = r.optionalNumber("bodyDiameterMm");
     s.bodyLengthMm = r.optionalNumber("bodyLengthMm");
+    s.buildUp = r.boolean("buildUp", false);
     // Splice covering: absent = none.
     if (const QJsonObject o = r.object("covering"); !o.isEmpty()) {
         ObjectReader c(o, r.context() + QStringLiteral(".covering"));
@@ -1108,6 +1110,9 @@ QJsonObject writeSplice(const Splice &s)
         else
             o.remove(key);
     }
+    o.remove(u"buildUp");
+    if (s.buildUp)
+        o[u"buildUp"] = true;
     if (s.covering.kind == SpliceCoveringKind::None) {
         o.remove(u"covering");
     } else {
@@ -1547,6 +1552,28 @@ Library readLibrary(ObjectReader r)
             fail(Tr::tr("Duplicate coax part number \"%1\".").arg(p.partNumber));
         library.coaxParts.push_back(p);
     }
+    const QJsonArray spliceParts = r.array("spliceParts");
+    for (qsizetype i = 0; i < spliceParts.size(); ++i) {
+        const QString context = indexed(QStringLiteral("library.spliceParts"), i);
+        ObjectReader sr(requireObject(spliceParts[i], context), context);
+        SplicePart p;
+        p.partNumber = sr.id("partNumber").trimmed();
+        p.manufacturer = sr.string("manufacturer");
+        p.description = sr.string("description");
+        p.style = sr.enumValue("style", kSpliceStyles, SpliceStyle::Butt);
+        p.wireMin = optionalGauge(sr, "wireMin");
+        p.wireMax = optionalGauge(sr, "wireMax");
+        p.wireMinMm2 = sr.optionalNumber("wireMinMm2");
+        p.wireMaxMm2 = sr.optionalNumber("wireMaxMm2");
+        p.outerDiameterMm = sr.optionalNumber("outerDiameterMm");
+        p.lengthMm = sr.optionalNumber("lengthMm");
+        p.crimper = sr.string("crimper");
+        p.approximate = sr.boolean("approximate", false);
+        p.extra = sr.extra();
+        if (library.splicePart(p.partNumber))
+            fail(Tr::tr("Duplicate splice part number \"%1\".").arg(p.partNumber));
+        library.spliceParts.push_back(p);
+    }
     const QJsonArray sleevings = r.array("sleevings");
     for (qsizetype i = 0; i < sleevings.size(); ++i) {
         const QString context = indexed(QStringLiteral("library.sleevings"), i);
@@ -1790,6 +1817,32 @@ QJsonObject writeLibrary(const Library &library)
             coaxParts.append(o);
         }
         result[u"coaxParts"] = coaxParts;
+    }
+    if (!library.spliceParts.empty()) {
+        QJsonArray spliceParts;
+        for (const SplicePart &p : library.spliceParts) {
+            QJsonObject o = p.extra;
+            o[u"partNumber"] = p.partNumber;
+            o[u"manufacturer"] = p.manufacturer;
+            o[u"description"] = p.description;
+            o[u"style"] = enumToString(kSpliceStyles, p.style);
+            if (p.wireMin)
+                o[u"wireMin"] = writeGauge(*p.wireMin);
+            if (p.wireMax)
+                o[u"wireMax"] = writeGauge(*p.wireMax);
+            for (const auto &[key, value] : {std::pair{u"wireMinMm2"_s, p.wireMinMm2},
+                                             std::pair{u"wireMaxMm2"_s, p.wireMaxMm2},
+                                             std::pair{u"outerDiameterMm"_s, p.outerDiameterMm},
+                                             std::pair{u"lengthMm"_s, p.lengthMm}}) {
+                if (value)
+                    o[key] = *value;
+            }
+            if (!p.crimper.isEmpty())
+                o[u"crimper"] = p.crimper;
+            o[u"approximate"] = p.approximate;
+            spliceParts.append(o);
+        }
+        result[u"spliceParts"] = spliceParts;
     }
     if (!library.prices.empty()) {
         QJsonArray prices;

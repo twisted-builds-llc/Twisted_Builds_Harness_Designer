@@ -245,8 +245,12 @@ std::vector<ToolingLine> toolingLines(const Bom &bom, const Library &library)
             kind = PinPartKind::Seal;
         else if (line.category == PartCategory::CavityPlug)
             kind = PinPartKind::Plug;
-        else
+        else {
+            const SplicePart *splice = line.category == PartCategory::Splice ? library.splicePart(line.partNumber) : nullptr;
+            if (splice && !splice->crimper.isEmpty())
+                lines.push_back({splice->partNumber, splice->description, PinPart::Tools{splice->crimper, {}, {}, {}}});
             continue;
+        }
         const PinPart *part = library.pinPart(kind, line.partNumber);
         if (part && !part->tools.isEmpty())
             lines.push_back({part->partNumber, part->description, part->tools});

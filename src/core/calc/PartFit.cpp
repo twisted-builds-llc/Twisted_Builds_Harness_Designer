@@ -12,9 +12,11 @@
 #include <QCoreApplication>
 #include <QHash>
 
+#include <algorithm>
 #include <cmath>
 #include <limits>
 #include <numbers>
+#include <tuple>
 
 namespace tbh::calc {
 
@@ -177,6 +179,54 @@ QString sizeRangeText(const PinPart &part)
     return main.isEmpty() ? metric : QStringLiteral("%1 (%2)").arg(main, metric);
 }
 
+// The wire rating of a splice part, for the checks of a terminal's.
+PinPart ratingOf(const SplicePart &splice)
+{
+    PinPart part;
+    part.wireMin = splice.wireMin;
+    part.wireMax = splice.wireMax;
+    part.wireMinMm2 = splice.wireMinMm2;
+    part.wireMaxMm2 = splice.wireMaxMm2;
+    return part;
+}
+
+// The wires in one end of a butt splice, or in the barrel of a parallel one.
+struct SpliceBarrel {
+    std::vector<const Wire *> wires;
+    double totalMm2 = 0;
+    Fit fit = Fit::Unknown;
+    double missingMm2 = 0; // TooSmall: what it takes to fill it
+};
+
+SpliceBarrel barrelOf(const PinPart &rating, std::vector<const Wire *> wires)
+{
+    SpliceBarrel barrel{std::move(wires)};
+    bool allAwg = true;
+    for (const Wire *w : barrel.wires) {
+        barrel.totalMm2 += gaugeAreaMm2(w->gauge);
+        allAwg = allAwg && w->gauge.system == GaugeSystem::Awg;
+    }
+    if (barrel.wires.empty())
+        return barrel;
+    barrel.fit = barrel.wires.size() == 1 ? wireSizeFit(rating, barrel.wires.front()->gauge)
+                                          : wireTotalFit(rating, barrel.totalMm2, allAwg ? GaugeSystem::Awg : GaugeSystem::Mm2);
+    if (barrel.fit == Fit::TooSmall) {
+        const Range awg = awgRange(rating), metric = mm2Range(rating);
+        const Range &range = (allAwg ? awg : metric).given() ? (allAwg ? awg : metric) : (allAwg ? metric : awg);
+        barrel.missingMm2 = std::max(0.0, range.min.value_or(0.0) - barrel.totalMm2);
+    }
+    return barrel;
+}
+
+// How bad a way to split the wires is, best first: wires that do not go in, an end that is
+// empty or not filled, and how unequal the ends are.
+auto badness(const SpliceBarrel &a, const SpliceBarrel &b)
+{
+    auto count = [&](Fit fit) { return int(a.fit == fit) + int(b.fit == fit); };
+    return std::tuple(count(Fit::TooLarge), int(a.wires.empty()) + int(b.wires.empty()), count(Fit::TooSmall),
+                      std::abs(a.totalMm2 - b.totalMm2));
+}
+
 QString millimeters(double value)
 {
     return Tr::tr("%1 mm").arg(QString::number(value, 'g', 4));
@@ -209,6 +259,83 @@ QString wireName(const Wire &w)
 }
 
 } // namespace
+
+QString spliceRangeText(const SplicePart &part)
+{
+    const PinPart rating = ratingOf(part);
+    return awgRange(rating).given() || mm2Range(rating).given() ? sizeRangeText(rating) : QString();
+}
+
+QStringList splicePartMessages(const Harness &harness, const Library &library, const Splice &splice)
+{
+    const SplicePart *part = library.splicePart(splice.partNumber);
+    if (!part || spliceRangeText(*part).isEmpty())
+        return {};
+    std::vector<const Wire *> left, right, either;
+    for (const Wire &w : harness.wires)
+        for (const auto &[end, lead] : {std::pair{&w.endA, w.leadA}, std::pair{&w.endB, w.leadB}})
+            if (const auto *s = std::get_if<SpliceRef>(end); s && s->spliceId == splice.id)
+                (lead == WireLead::Left ? left : lead == WireLead::Right ? right : either).push_back(&w);
+    if (left.size() + right.size() + either.size() < 2)
+        return {}; // still being drawn
+
+    const PinPart rating = ratingOf(*part);
+    std::vector<SpliceBarrel> barrels;
+    if (part->style == SpliceStyle::Parallel) {
+        std::vector<const Wire *> all = left;
+        all.insert(all.end(), right.begin(), right.end());
+        all.insert(all.end(), either.begin(), either.end());
+        barrels.push_back(barrelOf(rating, std::move(all)));
+    } else {
+        // Every way to split the wires that can go in either end. Past kTried of them the largest
+        // are put in the emptier end first, so the time it takes stays small.
+        constexpr size_t kTried = 10;
+        std::stable_sort(either.begin(), either.end(),
+                         [](const Wire *a, const Wire *b) { return gaugeAreaMm2(a->gauge) > gaugeAreaMm2(b->gauge); });
+        while (either.size() > kTried) {
+            auto total = [&](const std::vector<const Wire *> &wires) { return barrelOf(rating, wires).totalMm2; };
+            (total(left) <= total(right) ? left : right).push_back(either.front());
+            either.erase(either.begin());
+        }
+        for (size_t split = 0; split < size_t(1) << either.size(); ++split) {
+            std::vector<const Wire *> a = left, b = right;
+            for (size_t i = 0; i < either.size(); ++i)
+                ((split >> i) & 1 ? b : a).push_back(either[i]);
+            std::vector<SpliceBarrel> tried{barrelOf(rating, std::move(a)), barrelOf(rating, std::move(b))};
+            if (barrels.empty() || badness(tried[0], tried[1]) < badness(barrels[0], barrels[1]))
+                barrels = std::move(tried);
+        }
+    }
+
+    const QString where = splice.label.isEmpty() ? Tr::tr("A splice") : splice.label;
+    const QString takes = part->style == SpliceStyle::Butt ? Tr::tr("%1 in each end").arg(spliceRangeText(*part))
+                                                           : spliceRangeText(*part);
+    QStringList messages;
+    for (const SpliceBarrel &barrel : barrels) {
+        if (barrel.wires.empty()) {
+            messages << Tr::tr("%1: all its wires go in one end of butt splice %2. Draw one to its other lead, or use a "
+                               "parallel splice.")
+                            .arg(where, part->partNumber);
+            continue;
+        }
+        if (barrel.fit != Fit::TooLarge && (barrel.fit != Fit::TooSmall || splice.buildUp))
+            continue;
+        QStringList names;
+        for (const Wire *w : barrel.wires)
+            names << wireName(*w);
+        const QString wires = names.join(QStringLiteral(" + "));
+        const QString size = barrel.wires.size() == 1
+                                 ? gaugeText(barrel.wires.front()->gauge)
+                                 : gaugeText(Gauge{std::round(barrel.totalMm2 * 100) / 100, GaugeSystem::Mm2});
+        QString message = Tr::tr("%1: splice %2 takes %3; %4 is %5.").arg(where, part->partNumber, takes, wires, size);
+        if (barrel.fit == Fit::TooSmall)
+            message += u' ' + Tr::tr("Build it up with at least %1 of spare wire, or use a smaller splice.")
+                                  .arg(gaugeText(Gauge{std::ceil(barrel.missingMm2 * 100) / 100, GaugeSystem::Mm2}));
+        messages << message;
+    }
+    messages.removeDuplicates(); // both ends the same, their wires without names
+    return messages;
+}
 
 void addPartProblems(const Harness &harness, const Library &library, std::vector<Problem> &problems)
 {
@@ -396,6 +523,13 @@ void addPartProblems(const Harness &harness, const Library &library, std::vector
     for (const FreeEnd &f : harness.freeEnds) {
         if (const PinPart *part = library.pinPart(PinPartKind::Terminal, f.terminalPartNumber))
             checkSize(f.id, describeFreeEnd(f), *part, wiresAt.value(f.id));
+    }
+    partKind.reset();
+    for (const Splice &s : harness.splices) {
+        if (isFactorySplice(harness, s.id))
+            continue;
+        for (const QString &message : splicePartMessages(harness, library, s))
+            report(s.id, message);
     }
 }
 

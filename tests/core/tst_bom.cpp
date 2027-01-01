@@ -2,6 +2,7 @@
 #include "SampleHarness.h"
 #include "io/HarnessJson.h"
 #include "bom/Bom.h"
+#include "bom/BuildSheets.h"
 #include "bom/BomCsv.h"
 #include "calc/WireLength.h"
 
@@ -808,8 +809,8 @@ private slots:
         QCOMPARE(withBackshell.parts[2].category, PartCategory::Backshell);
     }
 
-    // A bought cable: its conductors leave the wire lines (still in the cut list) and the
-    // cable is one piece, the run its conductors share.
+    // A bought cable (#34): its conductors leave the wire lines, and the cut list and the cable
+    // lines both have one piece that reaches the ends of the longest conductor.
     void boughtCable()
     {
         Harness h = bomSample();
@@ -821,37 +822,108 @@ private slots:
         // RED/WHT was w1 + w2 only: gone. BLK keeps w3 + w4 + w5.
         QCOMPARE(bom.wires.size(), size_t(1));
         QCOMPARE(bom.wires[0].baseColor, u"BLK"_s);
-        QCOMPARE(bom.cutList.size(), size_t(5));
-        QCOMPARE(bom.cutList[0].cables, QStringList{u"CAN"_s});
-        QVERIFY(!bom.cutList[0].shield);
-        // w1 (seg1, seg2) and w2 (seg1, seg3) share seg1: 300 mm (a multiple of 5);
-        // with 5 % waste 315.
+        QCOMPARE(bom.cutList.size(), size_t(4)); // w1 + w2, w3, w4, w5
+        const CutLine &cut = bom.cutList[0];
+        QCOMPARE(cut.cables, QStringList{u"CAN"_s});
+        QVERIFY(!cut.shield);
+        QCOMPARE(cut.wireId, u"w1"_s);
+        QCOMPARE(cut.wireTypeName, u"CBL-2"_s);
+        QCOMPARE(cut.endA, u"ECU : 1, 2"_s);
+        QCOMPARE(cut.endB, u"SENSOR : 1; S1"_s);
+        QCOMPARE(cut.baseColor, u"RED/WHT, red/WHT"_s);
+        QCOMPARE(cut.cutMm, std::optional(810.0)); // w1; w2 needs 460
+        QCOMPARE(cut.conductors.size(), size_t(2));
+        h.wires[1].circuitId = u"C002"_s;
+        QCOMPARE(cableCutNotes(buildBom(h, bomLibrary()).cutList[0], Units::Millimeters), QStringList{u"trim C002 to 460 mm"_s});
+        // The piece is ordered as it is cut: 810 mm, with 5 % waste 850.5.
         QCOMPARE(bom.cables.size(), size_t(1));
         const CableLine &line = bom.cables[0];
         QCOMPARE(line.kind, CableLine::Kind::Cable);
         QCOMPARE(line.partNumber, u"CBL-2"_s);
         QCOMPARE(line.references, QStringList{u"CAN"_s});
         QCOMPARE(line.pieces, 1);
-        QCOMPARE(line.lengthMm, 300.0);
-        QCOMPARE(line.lengthWithWasteMm, 315.0);
+        QCOMPARE(line.lengthMm, 810.0);
+        QCOMPARE(line.lengthWithWasteMm, 850.5);
         QCOMPARE(line.piecesWithoutLength, 0);
 
-        // #34: lengths typed on both conductors: the longer, 901 mm, not rounded up to 5 mm. On
-        // one of them only, or as the supplied length of a pre-made lead: the run.
+        // #34: lengths typed on both conductors: the longer, 901 mm, as typed. On one of them only
+        // it is still the longer one, with waste: 901 * 1.05 = 946.05. The supplied length of a
+        // pre-made lead does not count.
         Harness typed = h;
         typed.wires[0].lengthOverrideMm = 901.0;
-        QCOMPARE(buildBom(typed, bomLibrary()).cables[0].lengthMm, 300.0);
-        QCOMPARE(buildBom(typed, bomLibrary()).cables[0].lengthWithWasteMm, 315.0); // incomplete override: run + 5 %
+        QCOMPARE(buildBom(typed, bomLibrary()).cables[0].lengthMm, 901.0);
+        QCOMPARE(buildBom(typed, bomLibrary()).cables[0].lengthWithWasteMm, 946.05);
+        QVERIFY(!buildBom(typed, bomLibrary()).cutList[0].overridden);
         typed.wires[1].lengthOverrideMm = 900.0;
         QCOMPARE(buildBom(typed, bomLibrary()).cables[0].lengthMm, 901.0);
         QCOMPARE(buildBom(typed, bomLibrary()).cables[0].lengthWithWasteMm, 901.0); // all conductors typed: exact
+        QVERIFY(buildBom(typed, bomLibrary()).cutList[0].overridden);
         typed.wires[1].premade = PremadeTag{u"PT-1"_s, u"i1"_s};
-        QCOMPARE(buildBom(typed, bomLibrary()).cables[0].lengthMm, 300.0);
+        typed.wires[1].lengthOverrideMm = 2000.0;
+        QCOMPARE(buildBom(typed, bomLibrary()).cables[0].lengthMm, 901.0);
+
+        // A conductor that is not routed (w5): no length, rather than one that is too short.
+        Harness unrouted = h;
+        unrouted.cables[0].wireIds = {u"w1"_s, u"w5"_s};
+        const Bom unknown = buildBom(unrouted, bomLibrary());
+        QVERIFY(!unknown.cutList[0].cutMm);
+        QCOMPARE(unknown.cables[0].piecesWithoutLength, 1);
 
         // Already in the factory harness: not counted.
         for (Wire &w : h.wires)
             w.factory = w.id == u"w1"_s || w.id == u"w2"_s;
         QVERIFY(buildBom(h, bomLibrary()).cables.empty());
+    }
+
+    // #34: the shield is in the same piece, a wire drawn from the other end is turned round, and what
+    // differs between the wires is in the notes. A pair that is built keeps a line for each wire.
+    void boughtShieldedPairIsOneCut()
+    {
+        Harness h = bomSample();
+        h.wires[3].lengthOverrideMm.reset(); // w4, ECU 3 - SENSOR 2: 810 like w1
+        std::swap(h.wires[3].endA, h.wires[3].endB);
+        h.wires[3].identA = u"12"_s; // at the SENSOR
+        Cable cb = cable(u"cb"_s, u"CAN"_s, {u"w4"_s, u"w1"_s});
+        cb.source = CableSource::Bought;
+        cb.shieldWireId = u"w2"_s;
+        h.cables = {cb};
+        for (int i : {0, 1, 3})
+            h.wires[size_t(i)].circuitId = u"C%1"_s.arg(i + 1);
+        h.connectors[0].pins[0].notes = u"solder"_s;
+        const Bom bom = buildBom(h, bomLibrary());
+        QCOMPARE(bom.cutList.size(), size_t(3)); // the cable, w3, w5
+        const CutLine &cut = bom.cutList[0];
+        QCOMPARE(cut.circuitId, u"C4, C1, C2"_s); // the cable's order, its shield last
+        QCOMPARE(cut.endA, u"SENSOR : 2, 1; S1"_s);
+        QCOMPARE(cut.endB, u"ECU : 3, 1, 2"_s);
+        QCOMPARE(cut.cutMm, std::optional(810.0));
+        QCOMPARE(cut.gauge, (Gauge{18, GaugeSystem::Awg})); // w1's; w4 is 20 AWG
+        QVERIFY(cut.conductors[2].shield);
+        QCOMPARE(cut.pinNotes, QStringList{u"ECU : 1: solder"_s});
+        const QStringList notes = cableCutNotes(cut, Units::Millimeters);
+        QVERIFY2(notes.contains(u"C4 is 20 AWG"_s), qPrintable(notes.join(u'|')));
+        QVERIFY(notes.contains(u"trim C2 to 460 mm"_s));
+        QCOMPARE(notes.filter(u"idents"_s).size(), 1);
+
+        h.cables[0].source = CableSource::Built;
+        QCOMPARE(buildBom(h, bomLibrary()).cutList.size(), size_t(5));
+    }
+
+    // #47: a splice from the library: its description in the parts, its crimper in the tooling list.
+    void spliceFromLibrary()
+    {
+        Library library = bomLibrary();
+        SplicePart splice;
+        splice.partNumber = u"SPL-1"_s;
+        splice.description = u"Butt splice"_s;
+        splice.crimper = u"CR-7"_s;
+        library.spliceParts = {splice};
+        const Bom bom = buildBom(bomSample(), library);
+        QCOMPARE(findPart(bom, PartCategory::Splice, u"SPL-1"_s)->description, u"Butt splice"_s);
+        const std::vector<ToolingLine> tools = toolingLines(bom, library);
+        QVERIFY(std::any_of(tools.begin(), tools.end(), [](const ToolingLine &t) {
+            return t.partNumber == u"SPL-1"_s && t.tools.crimper == u"CR-7"_s;
+        }));
     }
 
     // A bought coax's manual 36 in length: 36 * 25.4 = 914.4 mm, without 5 % waste.

@@ -22,10 +22,10 @@ struct WireLine
     double lengthWithWasteMm = 0; // lengthMm * (1 + wasteFactorWirePercent / 100)
 };
 
-// One row per wire.
+// One row per wire, and one per bought cable (#34).
 struct CutLine
 {
-    QString wireId;
+    QString wireId; // a cable's first wire: what its cut mark is kept by
     QString circuitId;
     QString name;
     QString endA; // describeWireEnd()
@@ -47,6 +47,19 @@ struct CutLine
     // codes, nearest the connector first.
     QString identsA, identsB;
     QStringList identColorsA, identColorsB;
+    // A bought cable, cut in one piece (calc::boughtCableCut()): each of its wires, its shield
+    // last; empty for a wire. `name`, `circuitId` and `baseColor` then list those of all of them
+    // ("WHT, BLU/WHT"), the ends are where the cable goes, `wireTypeName` is its part number,
+    // `gauge` its largest wire, and the ident markers stay here: each wire has its own.
+    struct Conductor
+    {
+        QString name; // circuit id, else name
+        Gauge gauge;
+        std::optional<double> cutMm; // what this wire needs of the piece
+        bool shield = false;
+        QString identsA, identsB;
+    };
+    std::vector<Conductor> conductors;
 };
 
 // #16 (D12-5 a): a wire that comes with a pre-made part, not cut: what to check, and for
@@ -74,13 +87,17 @@ struct SuppliedLine
 
 // The cut list's Note text: why it has no cut length (`notRouted`, or `noSegmentLength` where
 // a layout segment on its route has none) or `manual` for a typed one, and the pin notes,
-// joined with "; ".
+// joined with "; ". `cable`: cableCutNotes(), before the pin notes.
 QString cutLineNote(const CutLine &line, const QString &notRouted, const QString &noSegmentLength,
-                    const QString &manual);
+                    const QString &manual, const QStringList &cable = {});
+// What differs between the wires of a bought cable on one line: those to trim shorter than the
+// piece, those of another gauge, and their ident markers. Empty for a wire.
+QStringList cableCutNotes(const CutLine &line, Units units);
 
-// A bought cable, or the braid / foil of a built shielded cable, by part number. Each cable
-// is one piece as long as the run its conductors share (calc::cableRunLengthMm), rounded up
-// like wires, or as typed for it (calc::cableTypedLengthMm). A typed bought-cable length is exact;
+// A bought cable, or the braid / foil of a built shielded cable, by part number. Each cable is one
+// piece, ordered at the length the cut list cuts it to (calc::boughtCableCut()). Braid is as long as
+// the run its conductors share (calc::cableRunLengthMm), rounded up like wires, or as typed for
+// it (calc::cableTypedLengthMm). A typed bought-cable length is exact;
 // calculated lengths, and shield braid always, include the harness waste factor.
 struct CableLine
 {
@@ -89,7 +106,7 @@ struct CableLine
     QString partNumber; // empty = "(no part number)"
     QStringList references; // cable labels
     int pieces = 0;
-    int piecesWithoutLength = 0; // no run length (calc::cableRunLengthMm): not in lengthMm
+    int piecesWithoutLength = 0; // their length is not known: not in lengthMm
     double lengthMm = 0;
     double lengthWithWasteMm = 0; // with waste, but for typed bought-cable lengths
 };

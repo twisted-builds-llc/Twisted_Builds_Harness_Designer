@@ -73,10 +73,10 @@ QStringList PartWarnings::pinMessages(const QString &connectorId, const QString 
     return messages;
 }
 
-QStringList PartWarnings::freeEndMessages(const QString &freeEndId) const
+QStringList PartWarnings::itemMessages(const QString &itemId) const
 {
     QStringList messages;
-    for (size_t i : m_byPlace.value(freeEndId))
+    for (size_t i : m_byPlace.value(itemId))
         if (m_problems[i].pinId.isEmpty())
             messages << m_problems[i].message;
     return messages;

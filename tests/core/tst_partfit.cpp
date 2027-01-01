@@ -817,6 +817,119 @@ private slots:
         QCOMPARE(used.pinParts[0].kind, PinPartKind::Terminal);
         QCOMPARE(used.pinParts[1].kind, PinPartKind::Plug);
     }
+
+    // #47. Areas (mm2): 22 AWG 0.3255, 20 AWG 0.5176, 18 AWG 0.8231, 16 AWG 1.3087, 14 AWG 2.0809;
+    // the bounds allow 2 %.
+    void spliceParts()
+    {
+        auto splice = [](const QString &number, SpliceStyle style, double min, double max) {
+            SplicePart p;
+            p.partNumber = number;
+            p.style = style;
+            p.wireMin = awg(min);
+            p.wireMax = awg(max);
+            return p;
+        };
+        Library lib;
+        lib.spliceParts = {splice(u"B22"_s, SpliceStyle::Butt, 22, 18), splice(u"B16"_s, SpliceStyle::Butt, 16, 14),
+                           splice(u"P16"_s, SpliceStyle::Parallel, 16, 14)};
+        // Wires W1, W2... of these sizes from splice S1 to nowhere in particular.
+        auto harness = [](const QString &part, const std::vector<std::pair<double, WireLead>> &wires) {
+            Harness h;
+            Splice s;
+            s.id = u"s"_s;
+            s.label = u"S1"_s;
+            s.partNumber = part;
+            h.splices = {s};
+            for (const auto &[size, lead] : wires) {
+                Wire w;
+                w.id = w.circuitId = u"W%1"_s.arg(h.wires.size() + 1);
+                w.gauge = awg(size);
+                w.endA = SpliceRef{u"s"_s};
+                w.leadA = lead;
+                h.wires.push_back(w);
+            }
+            return h;
+        };
+        auto messages = [&](const Harness &h) { return splicePartMessages(h, lib, h.splices[0]); };
+        using enum WireLead;
+
+        // Butt, one wire in each end.
+        QCOMPARE(messages(harness(u"B22"_s, {{20, Auto}, {20, Auto}})), QStringList());
+        // 20 alone and 22 + 22 = 0.651 is a split that fits.
+        QCOMPARE(messages(harness(u"B22"_s, {{22, Auto}, {20, Auto}, {22, Auto}})), QStringList());
+        // Drawn to its leads, 20 + 22 = 0.8431 is over 0.8231 * 1.02 = 0.8396.
+        QCOMPARE(messages(harness(u"B22"_s, {{22, Left}, {20, Left}, {22, Right}})),
+                 QStringList{u"S1: splice B22 takes 22 AWG to 18 AWG in each end; W1 + W2 is 0.84 mm²."_s});
+        // Three 20 AWG: two share an end whatever the split, 1.0352.
+        QCOMPARE(messages(harness(u"B22"_s, {{20, Auto}, {20, Auto}, {20, Auto}})).size(), 1);
+        // Both in one end.
+        QVERIFY(messages(harness(u"B22"_s, {{20, Left}, {20, Left}})).join(u' ').contains(u"all its wires go in one end"_s));
+
+        // Too little wire: 18 AWG in a 16-14 AWG end lacks 1.3087 - 0.8231 = 0.4856, up to 0.49.
+        Harness small = harness(u"B16"_s, {{16, Auto}, {18, Auto}});
+        QCOMPARE(messages(small), QStringList{u"S1: splice B16 takes 16 AWG to 14 AWG in each end; W2 is 18 AWG. Build it up "
+                                              "with at least 0.49 mm² of spare wire, or use a smaller splice."_s});
+        small.splices[0].buildUp = true;
+        QCOMPARE(messages(small), QStringList());
+        // Built up does not make room for wires that are too large.
+        Harness large = harness(u"B16"_s, {{12, Auto}, {16, Auto}});
+        large.splices[0].buildUp = true;
+        QCOMPARE(messages(large).size(), 1);
+
+        // Parallel: all together, whichever lead. 18 + 18 = 1.6462 fits; with another 20 it is 2.1638,
+        // over 2.0809 * 1.02 = 2.1225.
+        QCOMPARE(messages(harness(u"P16"_s, {{18, Left}, {18, Left}})), QStringList());
+        QCOMPARE(messages(harness(u"P16"_s, {{18, Left}, {18, Right}, {20, Auto}})),
+                 QStringList{u"S1: splice P16 takes 16 AWG to 14 AWG; W1 + W2 + W3 is 2.16 mm²."_s});
+
+        // Nothing to check: one wire so far, a part that is not listed, or one without sizes.
+        QCOMPARE(messages(harness(u"B22"_s, {{8, Auto}})), QStringList());
+        QCOMPARE(messages(harness(u"OTHER"_s, {{8, Auto}, {8, Auto}})), QStringList());
+        // Many wires: still quick, and still reported.
+        QVERIFY(!messages(harness(u"B22"_s, std::vector<std::pair<double, WireLead>>(40, {22, Auto}))).isEmpty());
+
+        // In the Problems panel, on the splice; not for one that is in the vehicle.
+        Harness bad = harness(u"B22"_s, {{20, Auto}, {20, Auto}, {20, Auto}});
+        std::vector<Problem> problems;
+        addPartProblems(bad, lib, problems);
+        QCOMPARE(problems.size(), size_t(1));
+        QCOMPARE(problems[0].itemId, u"s"_s);
+        QVERIFY(problems[0].pinId.isEmpty() && !problems[0].partKind);
+        for (Wire &w : bad.wires)
+            w.factory = true;
+        problems.clear();
+        addPartProblems(bad, lib, problems);
+        QVERIFY(problems.empty());
+    }
+
+    // Saved with the library and, where the harness uses it, in the file.
+    void splicePartFile()
+    {
+        SplicePart p;
+        p.partNumber = u"B22"_s;
+        p.manufacturer = u"Maker"_s;
+        p.style = SpliceStyle::Parallel;
+        p.wireMin = awg(22);
+        p.wireMax = awg(18);
+        p.wireMaxMm2 = 1.0;
+        p.outerDiameterMm = 3.2;
+        p.lengthMm = 15;
+        p.crimper = u"CR-7"_s;
+        p.approximate = true;
+        Library lib;
+        QVERIFY(!io::serializeLibrary(lib).contains("spliceParts")); // older libraries read the same
+        lib.spliceParts = {p};
+        QString error;
+        const auto read = io::deserializeLibrary(io::serializeLibrary(lib), &error);
+        QVERIFY2(read, qPrintable(error));
+        QVERIFY(read->spliceParts == lib.spliceParts);
+        Harness h;
+        h.splices = {Splice{u"s"_s, u"S1"_s, u"B22"_s}};
+        QCOMPARE(usedLibraryEntries(h, lib).spliceParts.size(), size_t(1));
+        h.splices[0].partNumber.clear();
+        QCOMPARE(usedLibraryEntries(h, lib).spliceParts.size(), size_t(0));
+    }
 };
 
 QTEST_GUILESS_MAIN(TestPartFit)

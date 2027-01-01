@@ -5,6 +5,8 @@
 
 #include "model/Harness.h"
 
+#include <QStringList>
+
 namespace tbh::calc {
 
 // Conductor cross-section in mm2. AWG n: diameter 0.127 mm * 92^((36 - n) / 39), area
@@ -39,6 +41,18 @@ Fit insulationFit(const PinPart &part, double outerDiameterMm);
 // the bundle (it does not grip when shrunk). Same 2 % allowance; Unknown without diameters.
 Fit bootOpeningFit(const BootOpening &opening, double bundleMm);
 
+// What a splice part takes, e.g. "22 AWG to 18 AWG"; empty without a rating.
+QString spliceRangeText(const SplicePart &part);
+
+// #47: what is wrong with the splice's part for the wires that end on it, one message each; none
+// when it fits, when its part is not in `library` or has no rating, or with fewer than two wire
+// ends on it. The total cross-section counts, against each end of a butt splice or the one
+// barrel of a parallel splice:
+// - a wire drawn to the splice's left or right lead goes in that end, any other wherever it fits
+//   best, so a butt splice is only reported when no way to split its wires works;
+// - too little wire is not reported for a splice that is built up (Splice::buildUp).
+QStringList splicePartMessages(const Harness &harness, const Library &library, const Splice &splice);
+
 struct Problem;
 
 // Problems with library parts, using the library's part data (parts it lacks are not checked):
@@ -50,6 +64,8 @@ struct Problem;
 // - a terminal, seal or plug whose contact size differs from its cavity's size
 //   (ConnectorPart::cavitySizes);
 // - a free end terminal (ring, eyelet) that does not take its wire's size;
+// - a splice part that does not take its wires (splicePartMessages()), but for splices that are
+//   in the vehicle already;
 // - a connector's boot that its library entry does not list for the connector's housing,
 //   or whose last (wire end) opening does not fit the bundle of the connector's wires
 //   (straight and angled boots).

@@ -88,6 +88,9 @@ SupplierPartType guessType(const QString &category, const QString &text, int pos
             return SupplierPartType::Boot;
         return hasWord(text, "seals?|grommets?") ? SupplierPartType::Seal : SupplierPartType::Plug;
     }
+    // Before the positions: DigiKey gives a splice its openings as positions.
+    if (hasWord(category, "splices?") || hasWord(text, "(?:butt|parallel|crimp|solder|inline|in-line) splices?|splices?, (?:butt|parallel)|solder sleeves?"))
+        return SupplierPartType::Splice;
     if (positions > 0)
         return SupplierPartType::Housing;
     if (hasWord(text, "(?:cavity|sealing|seal|blind|blanking|dummy) plugs?"))
@@ -291,6 +294,8 @@ std::vector<SupplierPart> supplierParts(const SupplierTable &table, const std::v
             part.type = SupplierPartType::Plug;
         else if (library.bootPart(part.partNumber))
             part.type = SupplierPartType::Boot;
+        else if (library.splicePart(part.partNumber))
+            part.type = SupplierPartType::Splice;
         else
             part.type = guessType(category, named, positions, part.wireMin || part.wireMax, part.gender != Gender::None);
 
@@ -360,6 +365,32 @@ SupplierOutcome addPart(Library &library, const SupplierPart &part)
         boot.openings = {BootOpening{QStringLiteral("A"), {}, {}}, BootOpening{QStringLiteral("B"), {}, {}}};
         boot.approximate = true;
         library.bootParts.push_back(std::move(boot));
+        return {SupplierResult::Added, {}};
+    }
+
+    if (part.type == SupplierPartType::Splice) {
+        const auto it = std::find_if(library.spliceParts.begin(), library.spliceParts.end(), byNumber);
+        if (it != library.spliceParts.end()) {
+            fill(it->manufacturer, part.manufacturer, maker, filled);
+            fill(it->description, part.description, description, filled);
+            if (!it->wireMin && !it->wireMax && !it->wireMinMm2 && !it->wireMaxMm2 && (part.wireMin || part.wireMax)) {
+                it->wireMin = part.wireMin;
+                it->wireMax = part.wireMax;
+                it->approximate = true;
+                filled << Tr::tr("wire sizes");
+            }
+            return filledOutcome(filled);
+        }
+        SplicePart splice; // its size is to be typed from the datasheet
+        splice.partNumber = part.partNumber;
+        splice.manufacturer = part.manufacturer;
+        splice.description = part.description;
+        splice.style = part.description.contains(QLatin1String("parallel"), Qt::CaseInsensitive) ? SpliceStyle::Parallel
+                                                                                                : SpliceStyle::Butt;
+        splice.wireMin = part.wireMin;
+        splice.wireMax = part.wireMax;
+        splice.approximate = true;
+        library.spliceParts.push_back(std::move(splice));
         return {SupplierResult::Added, {}};
     }
 

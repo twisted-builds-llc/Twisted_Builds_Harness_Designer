@@ -312,6 +312,24 @@ private slots:
         QCOMPARE(spliceCoveringPart(h, lib, s).sleeving->id, u"hs-5"_s);
         h.settings.packingFactor = 0.5;
 
+        // #47: the library part's size counts where none is typed on the splice; a typed one wins.
+        Library withPart = lib;
+        SplicePart part;
+        part.partNumber = s.partNumber = u"B22"_s;
+        part.outerDiameterMm = 4.9; // over hs-5, as above
+        part.lengthMm = 30;         // longer than the 25.4 piece
+        withPart.spliceParts = {part};
+        s.bodyDiameterMm.reset();
+        QCOMPARE(spliceCoveringPart(h, withPart, s).sleeving->id, u"hs-6"_s);
+        QVERIFY(spliceCoveringPart(h, withPart, s).tooShort);
+        s.bodyDiameterMm = 4.8;
+        s.bodyLengthMm = 20;
+        QCOMPARE(spliceCoveringPart(h, withPart, s).sleeving->id, u"hs-5"_s);
+        QVERIFY(!spliceCoveringPart(h, withPart, s).tooShort);
+        s.bodyLengthMm.reset();
+        s.bodyDiameterMm = 3.0;
+        s.partNumber.clear();
+
         // Length: 25.4 on a 25.4 splice is enough; a longer splice is a warning of its own.
         s.bodyLengthMm = 25.4;
         QCOMPARE(messages(), QStringList());

@@ -114,6 +114,8 @@ void PricesPage::load(const Library &library)
         part(p.partNumber, tr("Boot"), p.description);
     for (const IdentPart &p : library.identParts)
         part(p.partNumber, tr("Ident marker"), p.description);
+    for (const SplicePart &p : library.spliceParts)
+        part(p.partNumber, tr("Splice"), p.description);
     QSet<QString> lengths;
     for (const WireType &t : library.wireTypes)
         for (const WireOuterDiameter &od : t.outerDiameters) {

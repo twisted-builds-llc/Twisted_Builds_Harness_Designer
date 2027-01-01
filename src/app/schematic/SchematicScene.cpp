@@ -265,6 +265,8 @@ void SchematicScene::applyPartWarnings()
         applyPartWarnings(item);
     for (FreeEndItem *item : std::as_const(m_freeEnds))
         applyPartWarnings(item);
+    for (SpliceItem *item : std::as_const(m_splices))
+        applyPartWarnings(item);
 }
 
 void SchematicScene::applyPartWarnings(ConnectorItem *item)
@@ -282,7 +284,12 @@ void SchematicScene::applyPartWarnings(ConnectorItem *item)
 
 void SchematicScene::applyPartWarnings(FreeEndItem *item)
 {
-    item->setPartWarning(m_partWarnings ? m_partWarnings->freeEndMessages(item->id()).join(u'\n') : QString());
+    item->setPartWarning(m_partWarnings ? m_partWarnings->itemMessages(item->id()).join(u'\n') : QString());
+}
+
+void SchematicScene::applyPartWarnings(SpliceItem *item)
+{
+    item->setPartWarning(m_partWarnings ? m_partWarnings->itemMessages(item->id()).join(u'\n') : QString());
 }
 
 QString SchematicScene::partWarningAt(const QPointF &scenePos) const
@@ -306,6 +313,8 @@ QString SchematicScene::partWarningAt(const QPointF &scenePos) const
         }
         if (g->type() == FreeEndItemType)
             return static_cast<FreeEndItem *>(g)->partWarning();
+        if (g->type() == SpliceItemType)
+            return static_cast<SpliceItem *>(g)->partWarning();
     }
     return {};
 }
@@ -491,6 +500,7 @@ void SchematicScene::addNote(const Note &note)
 void SchematicScene::addSplice(const Splice &splice)
 {
     auto *item = new SpliceItem(splice);
+    applyPartWarnings(item);
     addItem(item);
     m_splices.insert(splice.id, item);
     applyPlacement(item);

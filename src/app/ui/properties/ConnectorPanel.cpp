@@ -472,60 +472,6 @@ QStandardItem *partItem(const PartChoice &choice, const QString &housing)
     return item;
 }
 
-// Opens the completer's list for `prefix`, wide enough for its text (lists are otherwise
-// only as wide as the field, cutting off descriptions).
-void showCompletions(QCompleter *completer, const QString &prefix)
-{
-    QAbstractItemView *popup = completer->popup();
-    popup->setMinimumWidth(std::min(popup->sizeHintForColumn(0) + 40, 640));
-    completer->setCompletionPrefix(prefix);
-    completer->complete();
-}
-
-// Qt keeps a completer list on screen using the field's width, before the list's minimum
-// width (set in showCompletions) makes it wider. Pull the widened list back onto the field's
-// screen as it opens, so it does not run off the edge onto another monitor.
-class KeepPopupOnScreen : public QObject
-{
-public:
-    explicit KeepPopupOnScreen(QCompleter *completer)
-        : QObject(completer)
-        , m_completer(completer)
-    {
-    }
-
-    bool eventFilter(QObject *watched, QEvent *event) override
-    {
-        if (event->type() == QEvent::Show && m_completer->widget()) {
-            auto *popup = static_cast<QWidget *>(watched);
-            const QRect screen = m_completer->widget()->screen()->availableGeometry();
-            QRect geometry = popup->geometry();
-            geometry.setWidth(std::min(geometry.width(), screen.width()));
-            if (geometry.right() > screen.right())
-                geometry.moveRight(screen.right());
-            if (geometry.left() < screen.left())
-                geometry.moveLeft(screen.left());
-            if (geometry != popup->geometry())
-                popup->setGeometry(geometry);
-        }
-        return false;
-    }
-
-private:
-    QCompleter *m_completer;
-};
-
-QCompleter *partCompleter(QStandardItemModel *items, QWidget *parent)
-{
-    auto *completer = new QCompleter(items, parent);
-    completer->popup()->installEventFilter(new KeepPopupOnScreen(completer));
-    completer->setCompletionRole(Qt::UserRole);
-    completer->setCaseSensitivity(Qt::CaseInsensitive);
-    completer->setFilterMode(Qt::MatchContains);
-    completer->setMaxVisibleItems(15);
-    return completer;
-}
-
 // Typing in a cell while several cells of its column are selected fills them all.
 // Enter in a completion list picks (or, with nothing picked, keeps what was typed) and is then
 // done with the cell too: Qt only closes the list, so the edit looked accepted when it was not.

@@ -123,6 +123,17 @@ const CoaxPart *Library::coaxPart(const QString &partNumber) const
     return nullptr;
 }
 
+const SplicePart *Library::splicePart(const QString &partNumber) const
+{
+    if (partNumber.trimmed().isEmpty())
+        return nullptr;
+    for (const SplicePart &p : spliceParts) {
+        if (p.partNumber == partNumber.trimmed())
+            return &p;
+    }
+    return nullptr;
+}
+
 QString identPartProblem(const IdentPart &part)
 {
     if (part.partNumber.trimmed().isEmpty())
@@ -229,6 +240,10 @@ Library mergeLibraries(const Library &user, const Library &embedded)
         if (!user.coaxPart(p.partNumber))
             merged.coaxParts.push_back(p);
     }
+    for (const SplicePart &p : embedded.spliceParts) {
+        if (!user.splicePart(p.partNumber))
+            merged.spliceParts.push_back(p);
+    }
     for (const PartPrice &p : embedded.prices) {
         if (!user.price(p.kind, p.key))
             merged.prices.push_back(p);
@@ -313,6 +328,7 @@ Library applyLibraryEdits(const Library &base, const Library &mine, const Librar
     result.identParts = applyEdits(base.identParts, mine.identParts, theirs.identParts,
                                    [](const IdentPart &p) { return std::pair(p.digit, p.partNumber); });
     result.coaxParts = applyEdits(base.coaxParts, mine.coaxParts, theirs.coaxParts, partNumber);
+    result.spliceParts = applyEdits(base.spliceParts, mine.spliceParts, theirs.spliceParts, partNumber);
     result.prices = applyEdits(base.prices, mine.prices, theirs.prices,
                                [](const PartPrice &p) { return std::pair(p.kind, p.key); });
     return result;
@@ -560,6 +576,13 @@ Library usedLibraryEntries(const Harness &harness, const Library &library)
     for (const CoaxPart &p : library.coaxParts) {
         if (coax.contains(&p))
             used.coaxParts.push_back(p);
+    }
+    QSet<QString> splices;
+    for (const Splice &s : harness.splices)
+        splices.insert(s.partNumber.trimmed());
+    for (const SplicePart &p : library.spliceParts) {
+        if (splices.contains(p.partNumber))
+            used.spliceParts.push_back(p);
     }
     for (const WireType &t : library.wireTypes) {
         if (wireTypes.contains(t.id))

@@ -7,7 +7,7 @@
 // UTF-8 with or without a byte order mark.
 //
 // Columns (header text, case-insensitive):
-//   Type            housing | terminal | seal | plug | boot | ident   (required)
+//   Type            housing | terminal | seal | plug | boot | ident | splice   (required)
 //   Part number                                                (required)
 //   Manufacturer, Description
 //   Family          housings
@@ -30,6 +30,10 @@
 //                   usual one for the digit) and the size on the packet; Insulation min / max
 //                   are the wires they take
 
+//   Splice style    splices: butt (each end takes Wire from to Wire to; the default) | parallel (all
+//                   the wires together do)
+//   Outer diameter, Length   splices: their own size in mm
+
 //   Price           what one costs, e.g. "0.21" (kept with the library's prices)
 
 #include "model/Harness.h"
@@ -45,6 +49,7 @@ struct PartsCsv
     std::vector<PinPart> pinParts;
     std::vector<BootPart> bootParts;
     std::vector<IdentPart> identParts;
+    std::vector<SplicePart> spliceParts;
     std::vector<PartPrice> prices; // of the parts above that have one
     // "Line 4: ..." for each row that was skipped, or why the file was not read at all.
     QStringList problems;

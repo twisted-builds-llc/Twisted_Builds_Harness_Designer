@@ -27,6 +27,7 @@ template<typename L> auto &listOf(L &library, const PinPart &) { return library.
 template<typename L> auto &listOf(L &library, const BootPart &) { return library.bootParts; }
 template<typename L> auto &listOf(L &library, const IdentPart &) { return library.identParts; }
 template<typename L> auto &listOf(L &library, const CoaxPart &) { return library.coaxParts; }
+template<typename L> auto &listOf(L &library, const SplicePart &) { return library.spliceParts; }
 
 bool sameId(const WireType &a, const WireType &b) { return a.id == b.id; }
 bool sameId(const Sleeving &a, const Sleeving &b) { return a.id == b.id; }
@@ -34,6 +35,7 @@ bool sameId(const ConnectorPart &a, const ConnectorPart &b) { return a.partNumbe
 bool sameId(const PinPart &a, const PinPart &b) { return a.kind == b.kind && a.partNumber == b.partNumber; }
 bool sameId(const BootPart &a, const BootPart &b) { return a.partNumber == b.partNumber; }
 bool sameId(const IdentPart &a, const IdentPart &b) { return a.digit == b.digit && a.partNumber == b.partNumber; }
+bool sameId(const SplicePart &a, const SplicePart &b) { return a.partNumber == b.partNumber; }
 // As Library::coaxPart(): any case.
 bool sameId(const CoaxPart &a, const CoaxPart &b)
 {
@@ -65,6 +67,11 @@ template<> void fillFrom(PinPart &file, const PinPart &mine)
 {
     if (file.tools.isEmpty())
         file.tools = mine.tools;
+}
+template<> void fillFrom(SplicePart &file, const SplicePart &mine)
+{
+    if (file.crimper.isEmpty())
+        file.crimper = mine.crimper;
 }
 
 struct Field
@@ -193,6 +200,18 @@ struct Fields
         add(Tr::tr("Outside diameter"), size(p.outerDiameterMm));
         add(Tr::tr("Center wire"), p.centerGauge ? gaugeText(*p.centerGauge) : QString());
     }
+    void operator()(const SplicePart &p)
+    {
+        auto gauge = [](const std::optional<Gauge> &g) { return g ? gaugeText(*g) : QString(); };
+        add(Tr::tr("Description"), p.description);
+        add(Tr::tr("Manufacturer"), p.manufacturer);
+        add(Tr::tr("Style"), p.style == SpliceStyle::Butt ? Tr::tr("Butt") : Tr::tr("Parallel"));
+        add(Tr::tr("Wire size"), range(gauge(p.wireMin), gauge(p.wireMax)));
+        add(Tr::tr("Wire size, mm2"), range(number(p.wireMinMm2), number(p.wireMaxMm2)));
+        add(Tr::tr("Outside diameter"), size(p.outerDiameterMm));
+        add(Tr::tr("Length"), size(p.lengthMm));
+        add(Tr::tr("Crimper"), p.crimper);
+    }
 };
 
 std::vector<Field> fieldsOf(const LibraryEntry &entry, Units units)
@@ -227,6 +246,7 @@ std::vector<LibraryEntry> libraryEntries(const Library &library)
     take(library.bootParts);
     take(library.identParts);
     take(library.coaxParts);
+    take(library.spliceParts);
     return entries;
 }
 
@@ -314,6 +334,7 @@ QString entryTypeName(const LibraryEntry &entry)
         QString operator()(const BootPart &) const { return Tr::tr("Boot"); }
         QString operator()(const IdentPart &) const { return Tr::tr("Ident marker"); }
         QString operator()(const CoaxPart &) const { return Tr::tr("Coax"); }
+        QString operator()(const SplicePart &) const { return Tr::tr("Splice"); }
     };
     return std::visit(Visitor{}, entry);
 }
@@ -329,6 +350,7 @@ QString entryName(const LibraryEntry &entry)
         QString operator()(const BootPart &p) const { return p.partNumber; }
         QString operator()(const IdentPart &p) const { return Tr::tr("%1 (digit %2)").arg(p.partNumber).arg(p.digit); }
         QString operator()(const CoaxPart &p) const { return p.partNumber; }
+        QString operator()(const SplicePart &p) const { return p.partNumber; }
     };
     return std::visit(Visitor{}, entry);
 }

@@ -349,6 +349,9 @@ struct Splice {
     // shrink over it must be at least this large (calc::spliceCoveringPart()).
     std::optional<double> bodyDiameterMm;
     std::optional<double> bodyLengthMm;
+    // #47: wires too small for the splice part are made up with spare wire (CMA build-up), so they
+    // are not reported as too small.
+    bool buildUp = false;
 
     bool operator==(const Splice &) const = default;
 };
@@ -771,6 +774,32 @@ struct CoaxPart {
     bool operator==(const CoaxPart &) const = default;
 };
 
+// How wires go into a splice part.
+enum class SpliceStyle {
+    Butt,     // two ends, each crimped on its own wires: the rating is for each end
+    Parallel, // one barrel without a stop, wires from either end: the rating is for all of them
+};
+
+// #47: a splice that is bought: a butt or parallel crimp, a solder sleeve. A splice soldered or
+// welded without a part needs none.
+struct SplicePart {
+    QString partNumber;
+    QString manufacturer;
+    QString description;
+    SpliceStyle style = SpliceStyle::Butt;
+    // The total wire one end (Butt) or the barrel (Parallel) takes; as PinPart::wireMin etc.
+    std::optional<Gauge> wireMin;
+    std::optional<Gauge> wireMax;
+    std::optional<double> wireMinMm2;
+    std::optional<double> wireMaxMm2;
+    std::optional<double> outerDiameterMm; // the splice's own size: the heat shrink goes over it
+    std::optional<double> lengthMm;
+    QString crimper;
+    bool approximate = false; // see WireType::approximate
+    QJsonObject extra;
+    bool operator==(const SplicePart &) const = default;
+};
+
 // What a unit price is for, and what `PartPrice::key` holds.
 enum class PriceKind {
     Part,     // one of a part: its part number
@@ -800,6 +829,7 @@ struct Library {
     std::vector<BootPart> bootParts;
     std::vector<IdentPart> identParts;
     std::vector<CoaxPart> coaxParts;
+    std::vector<SplicePart> spliceParts;
     std::vector<PartPrice> prices; // one per kind and key; no entry = no price known
     // Set by harnessLibrary() only, never saved: the entries that came with the harness file.
     // Automatic choices (heat shrink on splices, ident markers) take these first, so a file
@@ -824,12 +854,14 @@ struct Library {
     const BootPart *bootPart(const QString &partNumber) const;
     const IdentPart *identPart(int digit, const QString &partNumber) const;
     const CoaxPart *coaxPart(const QString &partNumber) const; // any case
+    const SplicePart *splicePart(const QString &partNumber) const;
     // Distinct sleeving families in catalog order.
     QStringList sleevingFamilies() const;
     bool isEmpty() const
     {
         return wireTypes.empty() && sleevings.empty() && connectorParts.empty() && pinParts.empty()
-               && bootParts.empty() && identParts.empty() && coaxParts.empty() && prices.empty();
+               && bootParts.empty() && identParts.empty() && coaxParts.empty() && spliceParts.empty()
+               && prices.empty();
     }
     bool operator==(const Library &) const = default;
 };

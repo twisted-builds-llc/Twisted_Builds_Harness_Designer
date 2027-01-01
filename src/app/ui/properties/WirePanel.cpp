@@ -7,6 +7,7 @@
 #include "commands/UndoBatch.h"
 #include "calc/Bundle.h"
 #include "calc/Idents.h"
+#include "calc/PartFit.h"
 #include "model/Queries.h"
 #include "ui/Format.h"
 #include "ui/IdentStrip.h"
@@ -19,6 +20,7 @@
 #include <QCheckBox>
 #include <QColorDialog>
 #include <QComboBox>
+#include <QCompleter>
 #include <QFormLayout>
 #include <QGroupBox>
 #include <QHBoxLayout>
@@ -27,6 +29,8 @@
 #include <QPushButton>
 #include <QRegularExpressionValidator>
 #include <QSignalBlocker>
+#include <QStandardItemModel>
+#include <QToolButton>
 #include <QVBoxLayout>
 
 namespace tbh::app {
@@ -647,15 +651,15 @@ void FreeEndEditor::commit()
 
 namespace {
 
-QString coveringFitText(const calc::SpliceCoveringPick &pick, const Splice &splice, Units units)
+QString coveringFitText(const calc::SpliceCoveringPick &pick, const calc::SpliceBody &splice, Units units)
 {
     using Tr = SplicePanel;
     // What it has to go over: the wires, or the splice itself where that is thicker.
-    const bool body = splice.bodyDiameterMm.value_or(0.0) > pick.bundleMm;
+    const bool body = splice.diameterMm.value_or(0.0) > pick.bundleMm;
     if (!body && pick.wireCount == 0)
         return Tr::tr("Wire the splice, or enter its diameter, to see which heat shrink fits.");
     const QString over =
-        body ? Tr::tr("the splice (%1)").arg(formatLength(*splice.bodyDiameterMm, units))
+        body ? Tr::tr("the splice (%1)").arg(formatLength(*splice.diameterMm, units))
              : Tr::tr("the wires (%1)").arg(formatLength(pick.bundleMm, units));
     if (pick.sleeving) {
         const QString name = (pick.sleeving->family + u' ' + pick.sleeving->sizeLabel).trimmed();
@@ -682,10 +686,11 @@ QString coveringText(const Harness &harness, const Library &library, const Splic
     if (splice.covering.kind != SpliceCoveringKind::HeatShrink)
         return {};
     const calc::SpliceCoveringPick pick = calc::spliceCoveringPart(harness, library, splice);
-    QString text = coveringFitText(pick, splice, harness.info.units);
+    const calc::SpliceBody body = calc::spliceBody(library, splice);
+    QString text = coveringFitText(pick, body, harness.info.units);
     if (pick.tooShort)
         text += u' ' + QCoreApplication::translate("tbh::app::SplicePanel", "It is shorter than the splice (%1).")
-                           .arg(formatLength(*splice.bodyLengthMm, harness.info.units));
+                           .arg(formatLength(*body.lengthMm, harness.info.units));
     return text;
 }
 
@@ -696,12 +701,39 @@ SplicePanel::SplicePanel(Document *document, QWidget *parent)
     , m_document(document)
     , m_label(new QLineEdit(this))
     , m_partNumber(new QLineEdit(this))
+    , m_parts(partCompleter(new QStandardItemModel(this), m_partNumber))
+    , m_partFit(new QLabel(this))
+    , m_buildUp(new QCheckBox(tr("&Built up with spare wire"), this))
     , m_symbol(symbolCombo(this))
     , m_connections(new ConnectionPointsBox(document, this))
 {
     auto *form = new QFormLayout(this);
     form->addRow(tr("&Label:"), m_label);
-    form->addRow(tr("Part nu&mber:"), m_partNumber);
+    m_partNumber->setCompleter(m_parts);
+    m_partNumber->setToolTip(tr("The splice you buy. Pick one from the parts library's Splices tab to check that its wires "
+                                "fit, or leave it empty for a splice soldered or welded without a part."));
+    auto *browse = new QToolButton(this);
+    browse->setArrowType(Qt::DownArrow);
+    browse->setToolTip(tr("Show the splices in the parts library"));
+    browse->setAccessibleName(tr("Show library splices"));
+    auto *partRow = new QHBoxLayout;
+    partRow->addWidget(m_partNumber, 1);
+    partRow->addWidget(browse);
+    auto *partLabel = new QLabel(tr("Part nu&mber:"), this);
+    partLabel->setBuddy(m_partNumber);
+    form->addRow(partLabel, partRow);
+    connect(browse, &QToolButton::clicked, this, [this] {
+        m_partNumber->setFocus();
+        showCompletions(m_parts, QString());
+    });
+    connect(m_parts, qOverload<const QString &>(&QCompleter::activated), this, &SplicePanel::commit, Qt::QueuedConnection);
+    m_partFit->setObjectName(QStringLiteral("splicePartFit"));
+    m_partFit->setWordWrap(true);
+    form->addRow(QString(), m_partFit);
+    m_buildUp->setToolTip(tr("Extra strands are crimped in with wires too small for the splice (CMA build-up): they are not "
+                             "reported as too small."));
+    form->addRow(QString(), m_buildUp);
+    connect(m_buildUp, &QCheckBox::clicked, this, &SplicePanel::commit);
     form->addRow(tr("S&ymbol:"), m_symbol);
     // The splice's own size: optional, only for checking the heat shrink over it.
     auto sizeRow = [&](const QString &label, const QString &name, const QString &toolTip, QLabel *&units) {
@@ -819,10 +851,49 @@ void SplicePanel::refresh()
                              : QString());
         unitsLabel->setText(unitsSymbol(units));
     }
+    const calc::SpliceBody body = calc::spliceBody(library, *s); // the part's size, where none is typed
+    for (auto [field, value] : {std::pair{m_bodyDiameter, body.diameterMm}, std::pair{m_bodyLength, body.lengthMm}})
+        field->setPlaceholderText(value ? tr("%1, from the library").arg(formatLength(*value, units)) : tr("not set"));
+    refreshPart(*s);
     m_covering->setUnits(units);
     m_covering->setLibrary(&library);
     m_covering->setCovering(s->covering);
     m_covering->setFitText(coveringText(h, library, *s));
+}
+
+void SplicePanel::refreshPart(const Splice &splice)
+{
+    const Library &library = m_document->model()->library();
+    auto *items = static_cast<QStandardItemModel *>(m_parts->model());
+    items->clear();
+    for (const SplicePart &p : library.spliceParts) {
+        QStringList details{p.style == SpliceStyle::Butt ? tr("butt") : tr("parallel")};
+        for (const QString &detail : {calc::spliceRangeText(p), p.description})
+            if (!detail.isEmpty())
+                details << detail;
+        const QString text = p.partNumber + QStringLiteral(" \u2014 ") + details.join(QStringLiteral(", "));
+        auto *item = new QStandardItem(p.approximate ? tr("%1 (approx.)").arg(text) : text);
+        item->setData(p.partNumber, Qt::UserRole);
+        items->appendRow(item);
+    }
+
+    const SplicePart *part = library.splicePart(splice.partNumber);
+    const QString range = part ? calc::spliceRangeText(*part) : QString();
+    const QStringList problems = calc::splicePartMessages(m_document->model()->harness(), library, splice);
+    QString text;
+    if (!problems.isEmpty())
+        text = problems.join(u'\n');
+    else if (!range.isEmpty())
+        text = part->style == SpliceStyle::Butt ? tr("Butt splice: takes %1 in each end.").arg(range)
+                                                : tr("Parallel splice: takes %1, all its wires together.").arg(range);
+    else if (!splice.partNumber.trimmed().isEmpty())
+        text = part ? tr("The parts library has no wire sizes for it: its wires are not checked.")
+                    : tr("Not on the parts library's Splices tab: its wires are not checked.");
+    m_partFit->setText(text);
+    m_partFit->setVisible(!text.isEmpty());
+    const QSignalBlocker blocker(m_buildUp);
+    m_buildUp->setChecked(splice.buildUp);
+    m_buildUp->setVisible(splice.buildUp || !range.isEmpty());
 }
 
 void SplicePanel::commit()
@@ -834,6 +905,7 @@ void SplicePanel::commit()
     updated.label = m_label->text();
     updated.partNumber = m_partNumber->text();
     updated.symbol = SchematicSymbol(m_symbol->currentData().toInt());
+    updated.buildUp = m_buildUp->isChecked();
     if (updated != *current)
         m_document->undoStack()->push(
             new UpdateEntityCommand<Splice>(m_document->model(), updated, tr("Edit splice")));

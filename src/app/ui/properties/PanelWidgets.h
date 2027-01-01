@@ -11,6 +11,9 @@
 
 #include <functional>
 
+class QCompleter;
+class QStandardItemModel;
+
 namespace tbh::app {
 
 // Multi-line text that commits when it loses focus.
@@ -63,5 +66,11 @@ private:
     QComboBox *m_system;
 };
 
+// A list of library parts to pick from while typing: shows each item's text, completes to its
+// part number (Qt::UserRole).
+QCompleter *partCompleter(QStandardItemModel *items, QWidget *parent);
+// Opens the completer's list for `prefix`, wide enough for its text (lists are otherwise
+// only as wide as the field, cutting off descriptions).
+void showCompletions(QCompleter *completer, const QString &prefix);
 
 } // namespace tbh::app

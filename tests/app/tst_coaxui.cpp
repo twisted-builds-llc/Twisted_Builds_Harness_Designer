@@ -186,6 +186,45 @@ private slots:
         }
     }
 
+    // #34: a bought pair is one line on the printed cut list, with what to trim. A built one is not.
+    void printedBoughtPair()
+    {
+        Document doc;
+        Harness h = sample();
+        h.info.units = Units::Millimeters;
+        h.wires[0].circuitId = u"CAN-H"_s;
+        h.wires[1].circuitId = u"CAN-L"_s;
+        h.wires[0].baseColor = u"WHT"_s;
+        h.wires[1].baseColor = u"BLU"_s;
+        h.cables = {cable(u"cb"_s, u"CAN"_s, {u"w1"_s, u"w2"_s})};
+        h.cables[0].source = CableSource::Bought;
+        h.cables[0].partNumber = u"CBL-2"_s;
+        doc.model()->reset(h);
+        // The cut list's texts, the lines of a cell joined by spaces.
+        const auto printed = [&] {
+            RecordingPrinter printer;
+            paintSheets(*doc.model(), printer, PrintContent::CutList, {}, nullptr);
+            QStringList texts;
+            for (size_t page = 0; page < printer.pages().size(); ++page)
+                texts << printer.pageText(page, u" "_s);
+            return texts.join(u' ').simplified();
+        };
+        const QString text = printed();
+        QVERIFY2(text.contains(u"CAN-H, CAN-L"_s), qPrintable(text));
+        QVERIFY2(text.contains(u"trim CAN-L to 460 mm"_s), qPrintable(text));
+        QVERIFY2(text.indexOf(u"810 mm"_s, text.indexOf(u"twisted, bought"_s)) > 0, qPrintable(text)); // and as a cable
+        if (const QString out = qEnvironmentVariable("TBH_SCREENSHOT_DIR"); !out.isEmpty()) {
+            QPrinter pdf;
+            pdf.setOutputFormat(QPrinter::PdfFormat);
+            pdf.setOutputFileName(out + u"/cutlist-bought-pair.pdf"_s);
+            pdf.setPageOrientation(QPageLayout::Landscape);
+            paintSheets(*doc.model(), pdf, PrintContent::CutList, {}, nullptr);
+        }
+        h.cables[0].source = CableSource::Built;
+        doc.model()->reset(h);
+        QVERIFY(!printed().contains(u"trim CAN-L"_s));
+    }
+
     // The Cables table says what the coax is and its cut length.
     void printedCables()
     {

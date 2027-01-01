@@ -218,6 +218,41 @@ private slots:
         QCOMPARE(library.price(PriceKind::Part, u"T2"_s)->price, 0.30); // a blank takes nothing away
     }
 
+    void splices()
+    {
+        const PartsCsv parts = readPartsCsv(
+            "Type,Part number,Wire from,Wire to,Splice style,Outer diameter (mm),Length (mm),Crimper,Price\n"
+            "splice,B22,22 AWG,18 AWG,,3.2,15,CR-7,0.18\n"
+            "splice,P16,16 AWG / 1.5 mm2,14 AWG,Parallel,,,,\n"
+            "parallel splice,P10,12 AWG,10 AWG,,,,,\n"
+            "splice,BAD1,,,round,,,,\n"
+            "splice,BAD2,thick,,,,,,\n"
+            "splice,BAD3,,,,-1,,,\n");
+        QCOMPARE(parts.spliceParts.size(), size_t(3));
+        QCOMPARE(parts.spliceParts[0].style, SpliceStyle::Butt);
+        QCOMPARE(parts.spliceParts[0].wireMin, std::optional(Gauge{22, GaugeSystem::Awg}));
+        QCOMPARE(parts.spliceParts[0].outerDiameterMm, std::optional(3.2));
+        QCOMPARE(parts.spliceParts[0].lengthMm, std::optional(15.0));
+        QCOMPARE(parts.spliceParts[1].style, SpliceStyle::Parallel);
+        QCOMPARE(parts.spliceParts[1].wireMinMm2, std::optional(1.5));
+        QCOMPARE(parts.spliceParts[2].style, SpliceStyle::Parallel);
+        QCOMPARE(parts.problems.size(), 3);
+        QCOMPARE(parts.prices.size(), size_t(1));
+
+        // Imported again without the crimper: the one in the library stays.
+        Library library;
+        int added = 0, replaced = 0;
+        mergeImportedParts(library, parts, &added, &replaced);
+        QCOMPARE(added, 3);
+        PartsCsv again = parts;
+        again.spliceParts.resize(1);
+        again.spliceParts[0].crimper.clear();
+        added = replaced = 0;
+        mergeImportedParts(library, again, &added, &replaced);
+        QCOMPARE(replaced, 1);
+        QCOMPARE(library.splicePart(u"B22"_s)->crimper, u"CR-7"_s);
+    }
+
     void mergeReplacesByPartNumber()
     {
         Library library;

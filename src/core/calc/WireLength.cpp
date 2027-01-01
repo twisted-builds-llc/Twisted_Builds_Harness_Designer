@@ -387,6 +387,41 @@ std::optional<double> cableTypedLengthMm(const Harness &harness, const Cable &ca
     return longest;
 }
 
+CableCut boughtCableCut(const Harness &harness, const LayoutGraph &graph, const Cable &cable)
+{
+    CableCut cut;
+    if (cable.source != CableSource::Bought || cable.coax)
+        return cut;
+    std::vector<QString> ids = cable.wireIds;
+    if (cable.shielded())
+        ids.push_back(cable.shieldWireId);
+    double longest = 0, longestShield = 0;
+    bool known = true, conductors = false;
+    cut.typed = true;
+    for (const QString &id : ids) {
+        const auto it = std::find_if(harness.wires.begin(), harness.wires.end(), [&](const Wire &w) { return w.id == id; });
+        if (it == harness.wires.end() || it->factory || it->premade.isSet())
+            continue;
+        const bool shield = id == cable.shieldWireId;
+        const WireLength length = wireLength(harness, graph, *it);
+        cut.wires.push_back({&*it, length.isKnown() ? std::optional(length.cutMm) : std::nullopt});
+        if (shield) {
+            longestShield = length.isKnown() ? length.cutMm : 0;
+            continue;
+        }
+        conductors = true;
+        cut.typed = cut.typed && length.overridden;
+        cut.segmentWithoutLength = cut.segmentWithoutLength || length.status == RouteStatus::SegmentWithoutLength;
+        known = known && length.isKnown();
+        if (length.isKnown())
+            longest = std::max(longest, length.cutMm);
+    }
+    cut.typed = cut.typed && conductors;
+    if (known && conductors)
+        cut.cutMm = cut.typed ? longest : std::max(longest, longestShield);
+    return cut;
+}
+
 QHash<QString, std::vector<QString>> wiresBySegment(const Harness &harness, const LayoutGraph &graph)
 {
     QHash<QString, std::vector<QString>> result;
@@ -766,7 +801,8 @@ std::vector<Problem> findProblems(const Harness &harness, const Library &library
         const QString name = s.label.isEmpty() ? Tr::tr("(unlabeled)") : s.label;
         const QString part = pick.sleeving ? (pick.sleeving->family + u' ' + pick.sleeving->sizeLabel).trimmed() : QString();
         // Nothing wired there yet: there is no size to compare with, unless one is typed.
-        const bool sized = pick.wireCount > 0 || s.bodyDiameterMm;
+        const SpliceBody body = spliceBody(library, s);
+        const bool sized = pick.wireCount > 0 || body.diameterMm;
         if (sized && pick.automatic && !pick.sleeving)
             add(Problem::Kind::SpliceCoveringFit, s.id,
                 Tr::tr("Splice %1: no heat shrink in the parts library fits it.").arg(name));
@@ -779,7 +815,7 @@ std::vector<Problem> findProblems(const Harness &harness, const Library &library
         if (pick.tooShort)
             add(Problem::Kind::SpliceCoveringFit, s.id,
                 Tr::tr("The heat shrink on splice %1 (%2) is shorter than the splice (%3).")
-                    .arg(name, lengthText(harness, s.covering.lengthMm), lengthText(harness, *s.bodyLengthMm)));
+                    .arg(name, lengthText(harness, s.covering.lengthMm), lengthText(harness, *body.lengthMm)));
     }
     return problems;
 }

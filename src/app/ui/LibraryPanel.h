@@ -23,6 +23,7 @@ class PinPartsPage;
 class BootPartsPage;
 class IdentPartsPage;
 class CoaxPartsPage;
+class SplicePartsPage;
 class PricesPage;
 
 // Edits the user's parts library: wire types with outer diameter per gauge, the sleeving
@@ -127,6 +128,7 @@ private:
     BootPartsPage *m_bootParts;
     IdentPartsPage *m_identParts;
     CoaxPartsPage *m_coaxParts;
+    SplicePartsPage *m_spliceParts;
     PricesPage *m_prices; // filled when its tab is shown
     QTabWidget *m_tabs;
 

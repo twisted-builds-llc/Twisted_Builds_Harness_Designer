@@ -2,6 +2,7 @@
 #include "bom/BomCsv.h"
 
 #include "calc/Idents.h"
+#include "model/Queries.h"
 
 #include <QCoreApplication>
 #include <QLocale>
@@ -164,6 +165,21 @@ QString cutLineCableText(const CutLine &line)
     return line.cables.join(QStringLiteral(", "));
 }
 
+QStringList cableCutNotes(const CutLine &line, Units units)
+{
+    QStringList notes;
+    for (const CutLine::Conductor &c : line.conductors) {
+        // A hundredth of a millimetre: lengths are stored as typed.
+        if (line.cutMm && c.cutMm && *c.cutMm < *line.cutMm - 0.01)
+            notes << Tr::tr("trim %1 to %2 %3").arg(c.name, length(*c.cutMm, units), unitsSymbol(units));
+        if (!c.shield && c.gauge != line.gauge)
+            notes << Tr::tr("%1 is %2").arg(c.name, gaugeText(c.gauge));
+        if (!c.identsA.isEmpty() || !c.identsB.isEmpty())
+            notes << Tr::tr("%1 idents %2").arg(c.name, calc::identText(c.identsA, c.identsB));
+    }
+    return notes;
+}
+
 QString sectionFileName(CsvSection section)
 {
     switch (section) {
@@ -261,7 +277,7 @@ std::vector<QStringList> sectionRows(const Bom &bom, CsvSection section, Units u
             csv.push_back({c.circuitId, c.name, c.endA, c.endB, c.baseColor, c.stripeColor, gauge(c.gauge), c.wireTypeName,
                         cutLineCableText(c), c.cutMm ? length(*c.cutMm, units) : QString(),
                         cutLineNote(c, Tr::tr("not routed"), Tr::tr("a branch has no length"),
-                                    Tr::tr("manual length"))});
+                                    Tr::tr("manual length"), cableCutNotes(c, units))});
         // #29: after the columns every file has, and only where there are markers.
         if (std::any_of(bom.cutList.begin(), bom.cutList.end(),
                         [](const CutLine &c) { return !c.identsA.isEmpty() || !c.identsB.isEmpty(); })) {

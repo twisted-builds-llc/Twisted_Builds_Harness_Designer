@@ -183,4 +183,28 @@ private:
     QTableWidget *m_table;
 };
 
+// #47: butt and parallel splices.
+class SplicePartsPage : public QWidget
+{
+    Q_OBJECT
+
+public:
+    enum Column {
+        PartNumber, Style, Manufacturer, Description, WireMin, WireMax, OuterDiameter, Length, Crimper, Approximate, ColumnCount
+    };
+
+    explicit SplicePartsPage(QWidget *parent = nullptr);
+
+    void load(const std::vector<SplicePart> &parts);
+    bool store(std::vector<SplicePart> *parts, QString *error);
+
+private:
+    void addRow(const SplicePart &part, int loaded); // as IdentPartsPage::addRow
+    void applyFilter();
+
+    std::vector<SplicePart> m_loaded;
+    QLineEdit *m_filter;
+    QTableWidget *m_table;
+};
+
 } // namespace tbh::app

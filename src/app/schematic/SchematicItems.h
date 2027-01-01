@@ -182,6 +182,9 @@ public:
     QString id() const { return m_splice.id; }
     void setSplice(const Splice &splice);
     void setHighlighted(bool on);
+    // As FreeEndItem::setPartWarning().
+    void setPartWarning(const QString &message);
+    QString partWarning() const { return m_partWarning; }
     // The dot (Auto), or the tip of the left or right lead.
     Anchor anchor(WireLead lead = WireLead::Auto) const;
     // True if `itemPos` is on one of the short leads left and right of the dot, which
@@ -199,6 +202,7 @@ private:
 
     Splice m_splice;
     bool m_highlighted = false;
+    QString m_partWarning;
 };
 
 // The connection points of a splice or free end written beside its symbol (View > Show Splice

@@ -100,6 +100,8 @@ QStringList seedEntryKeys(const Library &library)
         keys << u"ident:"_s + QString::number(p.digit) + u'/' + p.partNumber;
     for (const CoaxPart &p : library.coaxParts)
         keys << u"coax:"_s + p.partNumber;
+    for (const SplicePart &p : library.spliceParts)
+        keys << u"splice:"_s + p.partNumber;
     return keys;
 }
 
@@ -134,6 +136,9 @@ Library withNewSeedEntries(const Library &library, const Library &seed)
     for (const CoaxPart &p : seed.coaxParts)
         if (isNew(u"coax:"_s + p.partNumber))
             fresh.coaxParts.push_back(p);
+    for (const SplicePart &p : seed.spliceParts)
+        if (isNew(u"splice:"_s + p.partNumber))
+            fresh.spliceParts.push_back(p);
     Library onePin;
     for (const PinPart &p : seed.pinParts) {
         onePin.pinParts = {p};

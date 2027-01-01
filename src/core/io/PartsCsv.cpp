@@ -251,6 +251,33 @@ PartsCsv readPartsCsv(const QByteArray &data)
             });
             continue;
         }
+        if (type == u"splice" || type == u"butt splice" || type == u"parallel splice") {
+            SplicePart splice;
+            splice.partNumber = partNumber;
+            splice.manufacturer = cell("manufacturer");
+            splice.description = cell("description");
+            splice.crimper = cell("crimper");
+            const QString style = type == u"splice" ? cell("splicestyle").toLower() : type.section(u' ', 0, 0);
+            if (style == u"parallel") {
+                splice.style = SpliceStyle::Parallel;
+            } else if (!style.isEmpty() && style != u"butt") {
+                problem(Tr::tr("%1: splice style must be butt or parallel.").arg(partNumber));
+                continue;
+            }
+            if (!parseWireRating(cell("wirefrom"), &splice.wireMin, &splice.wireMinMm2)
+                || !parseWireRating(cell("wireto"), &splice.wireMax, &splice.wireMaxMm2)) {
+                problem(Tr::tr("%1: wire from and wire to must be wire sizes such as 18 AWG, 0.75 mm2 or 16 AWG / 1.5 mm2.")
+                            .arg(partNumber));
+                continue;
+            }
+            if (!readDiameter(cell("outerdiameter"), &splice.outerDiameterMm) || !readDiameter(cell("length"), &splice.lengthMm)) {
+                problem(Tr::tr("%1: outer diameter and length must be positive numbers in millimeters.").arg(partNumber));
+                continue;
+            }
+            putLast(result.spliceParts, std::move(splice),
+                    [](const SplicePart &a, const SplicePart &b) { return a.partNumber == b.partNumber; });
+            continue;
+        }
         PinPart part;
         if (type == u"terminal" || type == u"contact")
             part.kind = PinPartKind::Terminal;
@@ -259,7 +286,7 @@ PartsCsv readPartsCsv(const QByteArray &data)
         else if (type == u"plug" || type == u"cavity plug" || type == u"blind plug")
             part.kind = PinPartKind::Plug;
         else {
-            problem(Tr::tr("%1: type \"%2\" is not housing, terminal, seal, plug, boot or ident.").arg(partNumber, cell("type")));
+            problem(Tr::tr("%1: type \"%2\" is not housing, terminal, seal, plug, boot, ident or splice.").arg(partNumber, cell("type")));
             continue;
         }
         part.partNumber = partNumber;
@@ -315,7 +342,8 @@ PartsCsv readPartsCsv(const QByteArray &data)
         if (std::none_of(result.connectorParts.begin(), result.connectorParts.end(), same)
             && std::none_of(result.pinParts.begin(), result.pinParts.end(), same)
             && std::none_of(result.bootParts.begin(), result.bootParts.end(), same)
-            && std::none_of(result.identParts.begin(), result.identParts.end(), same))
+            && std::none_of(result.identParts.begin(), result.identParts.end(), same)
+            && std::none_of(result.spliceParts.begin(), result.spliceParts.end(), same))
             continue; // the row has a problem listed already
         const std::optional<double> value = bom::parsePrice(cells[price]);
         if (!value) {
@@ -343,7 +371,8 @@ bool isPartsCsv(const QByteArray &data)
     static const QStringList known{QStringLiteral("housing"), QStringLiteral("connector"),   QStringLiteral("terminal"),
                                    QStringLiteral("contact"), QStringLiteral("seal"),        QStringLiteral("plug"),
                                    QStringLiteral("cavity plug"), QStringLiteral("blind plug"), QStringLiteral("boot"),
-                                   QStringLiteral("ident"),   QStringLiteral("ident marker")};
+                                   QStringLiteral("ident"),   QStringLiteral("ident marker"), QStringLiteral("splice"),
+                                   QStringLiteral("butt splice"), QStringLiteral("parallel splice")};
     return records.size() == 1 || std::any_of(records.begin() + 1, records.end(), [&](const CsvRecord &r) {
                return type < r.cells.size() && known.contains(r.cells[type].trimmed().toLower());
            });
@@ -352,7 +381,7 @@ bool isPartsCsv(const QByteArray &data)
 QByteArray partsCsvTemplate()
 {
     return QByteArrayLiteral(
-        "Type,Part number,Manufacturer,Description,Family,Contacts,Cavities,Terminals,Seals,Plugs,Wire from,Wire to,Insulation min (mm),Insulation max (mm),Boot kind,Material,Adhesive,Openings,Fits connectors,Contact size,Accessories,Crimper,Locator,Extraction tool,Insertion tool,Digit,Color,Size,Price,Lines\r\n"
+        "Type,Part number,Manufacturer,Description,Family,Contacts,Cavities,Terminals,Seals,Plugs,Wire from,Wire to,Insulation min (mm),Insulation max (mm),Boot kind,Material,Adhesive,Openings,Fits connectors,Contact size,Accessories,Crimper,Locator,Extraction tool,Insertion tool,Digit,Color,Size,Price,Lines,Splice style,Outer diameter (mm),Length (mm)\r\n"
         "housing,EXAMPLE-H4,Example Co,4-way plug,Example series,female,1-4,EXAMPLE-T1;EXAMPLE-T2,EXAMPLE-S1,EXAMPLE-P1,,,,,,,,,,16: 1-2; 12: 3-4,Wedgelock: EXAMPLE-W4; TPA: EXAMPLE-TPA x2,,,,,,,,2.40\r\n"
         "terminal,EXAMPLE-T1,Example Co,Socket,,,,,,,20 AWG / 0.5 mm2,16 AWG / 1.5 mm2,1.4,3.0,,,,,,16,,EXAMPLE-CRIMPER,EXAMPLE-LOCATOR,EXAMPLE-EXTRACTOR,,,,,0.21\r\n"
         "terminal,EXAMPLE-T2,Example Co,Socket,,,,,,,0.75 mm2,1.5 mm2,,,,,,,,12\r\n"
@@ -360,7 +389,8 @@ QByteArray partsCsvTemplate()
         "seal,EXAMPLE-S1,Example Co,Wire seal,,,,,,,,,1.4,2.1,,,,,,\r\n"
         "plug,EXAMPLE-P1,Example Co,Cavity plug,,,,,,,,,,,,,,,,\r\n"
         "boot,EXAMPLE-B1,Example Co,Straight boot,Example boots,,,,,,,,,,straight,Polyolefin,none,A 25.4/11.4; B 12.7/4.3,EXAMPLE-H4,\r\n"
-        "ident,EXAMPLE-I2,Example Co,Ident marker 2,Example kit,,,,,,,,1.4,2.1,,,,,,,,,,,,2,RED,1/8 in\r\n");
+        "ident,EXAMPLE-I2,Example Co,Ident marker 2,Example kit,,,,,,,,1.4,2.1,,,,,,,,,,,,2,RED,1/8 in\r\n"
+        "splice,EXAMPLE-X1,Example Co,Butt splice,,,,,,,22 AWG,18 AWG,,,,,,,,,,EXAMPLE-CRIMPER,,,,,,,0.18,,butt,3.2,15\r\n");
 }
 
 void mergeImportedParts(Library &library, const PartsCsv &imported, int *added, int *replaced, const QString &date)
@@ -407,6 +437,15 @@ void mergeImportedParts(Library &library, const PartsCsv &imported, int *added, 
         putLast(library.identParts, part, [](const IdentPart &a, const IdentPart &b) {
             return a.digit == b.digit && a.partNumber == b.partNumber;
         });
+    }
+    for (const SplicePart &part : imported.spliceParts) {
+        const SplicePart *old = library.splicePart(part.partNumber);
+        ++(old ? *replaced : *added);
+        SplicePart merged = part;
+        if (old && merged.crimper.isEmpty())
+            merged.crimper = old->crimper;
+        putLast(library.spliceParts, std::move(merged),
+                [](const SplicePart &a, const SplicePart &b) { return a.partNumber == b.partNumber; });
     }
     for (const PinPart &part : imported.pinParts) {
         const bool exists = library.pinPart(part.kind, part.partNumber);

@@ -3,14 +3,75 @@
 
 #include "ui/WireColors.h"
 
+#include <QAbstractItemView>
+#include <QCompleter>
+#include <QEvent>
 #include <QHBoxLayout>
 #include <QLineEdit>
 #include <QPainter>
 #include <QPixmap>
+#include <QScreen>
+#include <QStandardItemModel>
 
 namespace tbh::app {
 
 using namespace Qt::StringLiterals;
+
+void showCompletions(QCompleter *completer, const QString &prefix)
+{
+    QAbstractItemView *popup = completer->popup();
+    popup->setMinimumWidth(std::min(popup->sizeHintForColumn(0) + 40, 640));
+    completer->setCompletionPrefix(prefix);
+    completer->complete();
+}
+
+namespace {
+
+// Qt keeps a completer list on screen using the field's width, before the list's minimum
+// width (set in showCompletions) makes it wider. Pull the widened list back onto the field's
+// screen as it opens, so it does not run off the edge onto another monitor.
+class KeepPopupOnScreen : public QObject
+{
+public:
+    explicit KeepPopupOnScreen(QCompleter *completer)
+        : QObject(completer)
+        , m_completer(completer)
+    {
+    }
+
+    bool eventFilter(QObject *watched, QEvent *event) override
+    {
+        if (event->type() == QEvent::Show && m_completer->widget()) {
+            auto *popup = static_cast<QWidget *>(watched);
+            const QRect screen = m_completer->widget()->screen()->availableGeometry();
+            QRect geometry = popup->geometry();
+            geometry.setWidth(std::min(geometry.width(), screen.width()));
+            if (geometry.right() > screen.right())
+                geometry.moveRight(screen.right());
+            if (geometry.left() < screen.left())
+                geometry.moveLeft(screen.left());
+            if (geometry != popup->geometry())
+                popup->setGeometry(geometry);
+        }
+        return false;
+    }
+
+private:
+    QCompleter *m_completer;
+};
+
+} // namespace
+
+QCompleter *partCompleter(QStandardItemModel *items, QWidget *parent)
+{
+    auto *completer = new QCompleter(items, parent);
+    completer->popup()->installEventFilter(new KeepPopupOnScreen(completer));
+    completer->setCompletionRole(Qt::UserRole);
+    completer->setCaseSensitivity(Qt::CaseInsensitive);
+    completer->setFilterMode(Qt::MatchContains);
+    completer->setMaxVisibleItems(15);
+    return completer;
+}
 
 CommitTextEdit::CommitTextEdit(QWidget *parent)
     : QPlainTextEdit(parent)

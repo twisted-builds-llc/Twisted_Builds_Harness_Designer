@@ -10,7 +10,8 @@
 namespace tbh {
 
 // One entry of a library, prices aside.
-using LibraryEntry = std::variant<WireType, Sleeving, ConnectorPart, PinPart, BootPart, IdentPart, CoaxPart>;
+using LibraryEntry = std::variant<WireType, Sleeving, ConnectorPart, PinPart, BootPart, IdentPart, CoaxPart,
+                                  SplicePart>;
 std::vector<LibraryEntry> libraryEntries(const Library &library);
 // The library's entry with the id (part number, and kind or digit, for parts) of `like`.
 std::optional<LibraryEntry> findEntry(const Library &library, const LibraryEntry &like);

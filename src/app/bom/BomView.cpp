@@ -607,10 +607,13 @@ void BomView::refresh()
             length->setData(kSortRole, *c.cutMm);
         }
         m_cutList->setItem(r, CutLength, length);
-        const QString note = c.cutMm ? (c.overridden ? tr("Manual length") : QString())
-                             : c.segmentWithoutLength ? tr("A branch has no length")
-                                                      : tr("Not routed");
-        m_cutList->setItem(r, CutNote, cell(note));
+        // A cable's wires, what each needs; the pins' notes are on the print.
+        bom::CutLine status = c;
+        status.pinNotes.clear();
+        auto *note = cell(bom::cutLineNote(status, tr("Not routed"), tr("A branch has no length"), tr("Manual length"),
+                                           bom::cableCutNotes(c, cutUnits)));
+        note->setToolTip(note->text());
+        m_cutList->setItem(r, CutNote, note);
         if (!c.cutMm)
             flag(circuit, c.segmentWithoutLength
                               ? tr("No cut length: a branch on its route has no length in the layout. The Problems "

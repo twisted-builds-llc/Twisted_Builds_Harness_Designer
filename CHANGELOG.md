@@ -57,7 +57,20 @@
   your changes and new parts can be used in the harness right away. *Revert* goes back to the library as
   last saved. Closing with changes that are not saved asks first.
 
+- **Splices** ([#47](https://github.com/twisted-builds-llc/Twisted_Builds_Harness_Designer/issues/47)): the parts library has a *Splices* tab for butt and parallel
+  splices, with their wire range, size and crimper. Pick one in a splice's Properties, and the program checks
+  its wires: a butt splice takes them end by end, a parallel one all together. Wires that do not fit give a red
+  ! on the schematic and an entry in Problems; tick *Built up with spare wire* where you add strands to fill
+  the barrel. The heat shrink over it uses the splice's size from the library. Splices also come in with the
+  parts CSV and supplier CSV imports, and their crimpers are in the tooling list. None are built in: enter the
+  ones you use from their datasheets.
+
 ### Changed
+- **A bought cable is one line in the cut list** ([#34](https://github.com/twisted-builds-llc/Twisted_Builds_Harness_Designer/issues/34)): a twisted pair or other cable bought
+  by length is cut in one piece, so it has one line and one check box instead of one for each wire. The piece
+  is as long as its longest wire, and the note says which wires to trim shorter. **The BOM now orders that
+  length too**; before, it was the part of the route the wires share, which could be too short. A cable you
+  twist yourself still has a line for each wire.
 - **New harnesses start with no waste allowance**: the wire and sleeving waste factors are 0 % instead of 5 %, so the
   BOM and the cost show what the harness uses. **Order a little extra, or set your own percentage**: with nothing
   selected, Properties > *BOM and bundles*. Harnesses made before keep theirs. At 0 % the BOM tab leaves out the

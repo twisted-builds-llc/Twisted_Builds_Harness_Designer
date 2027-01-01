@@ -124,6 +124,21 @@ std::optional<double> cableRunLengthMm(const LayoutGraph &graph, const Harness &
 // leads of a pre-made part, whose override is the length they came with.
 std::optional<double> cableTypedLengthMm(const Harness &harness, const Cable &cable);
 
+// #34: the one piece a bought cable (not a coax) is cut to: it has to reach both ends of its
+// longest conductor, or of its shield. Factory wires and the leads of a pre-made part are not
+// cut, so they do not count.
+struct CableCut {
+    struct Conductor {
+        const Wire *wire = nullptr;
+        std::optional<double> cutMm; // what this one needs, nullopt if not known
+    };
+    std::vector<Conductor> wires; // in the cable's order, its shield last; empty: nothing to cut
+    std::optional<double> cutMm;  // nullopt: the length of a conductor is not known
+    bool typed = false;           // typed on every conductor: then exactly the longest of these
+    bool segmentWithoutLength = false;
+};
+CableCut boughtCableCut(const Harness &harness, const LayoutGraph &graph, const Cable &cable);
+
 // Why a wire is not routed, e.g. "SENSOR : 2 is not placed in the layout". Empty for Ok.
 QString routeStatusReason(const Harness &harness, const Wire &wire, RouteStatus status);
 

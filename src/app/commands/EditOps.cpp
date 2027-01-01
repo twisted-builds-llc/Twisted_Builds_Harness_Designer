@@ -1680,6 +1680,9 @@ Library missingParts(const Library &assembly, const Library &library)
     for (const CoaxPart &p : assembly.coaxParts)
         if (!library.coaxPart(p.partNumber))
             missing.coaxParts.push_back(p);
+    for (const SplicePart &p : assembly.spliceParts)
+        if (!library.splicePart(p.partNumber))
+            missing.spliceParts.push_back(p);
     return missing;
 }
 

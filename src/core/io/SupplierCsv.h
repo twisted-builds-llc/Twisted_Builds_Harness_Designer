@@ -59,7 +59,7 @@ std::vector<SupplierField> guessColumns(const QStringList &headers);
 // Whether several columns may have the same field.
 bool takesSeveralColumns(SupplierField field);
 
-enum class SupplierPartType { Skip, Housing, Terminal, Seal, Plug, Boot };
+enum class SupplierPartType { Skip, Housing, Terminal, Seal, Plug, Boot, Splice };
 
 // One part of the file, as it would be added.
 struct SupplierPart

@@ -521,13 +521,13 @@ TableBlock cutListBlock(const Harness &harness, const Library &library, const QS
     const std::vector<Column> all = {{Tr::tr("Cut"), 0.5, Qt::AlignCenter},
                                      {Tr::tr("#"), 0.5, Qt::AlignRight},
                                      // "Circuit", not "Circuit ID": that was cut short on Letter.
-                                     {Tr::tr("Circuit"), 0.8},
+                                     {Tr::tr("Circuit"), 0.8, Qt::AlignLeft, false, true},
                                      {Tr::tr("Wire"), 1.7, Qt::AlignLeft, false, true},
                                      {Tr::tr("From"), 2.4, Qt::AlignLeft, false, true},
                                      {Tr::tr("To"), 2.4, Qt::AlignLeft, false, true},
-                                     {Tr::tr("Color"), 1.7},
+                                     {Tr::tr("Color"), 1.7, Qt::AlignLeft, false, true},
                                      {Tr::tr("Gauge"), 1.0},
-                                     {Tr::tr("Type"), 1.0},
+                                     {Tr::tr("Type"), 1.0, Qt::AlignLeft, false, true},
                                      {Tr::tr("Cable"), 1.2},
                                      {Tr::tr("Idents"), 1.2},
                                      {Tr::tr("Cut length"), 1.2, Qt::AlignRight},
@@ -551,7 +551,7 @@ TableBlock cutListBlock(const Harness &harness, const Library &library, const QS
         // Status and the pins' notes (Phase 11); fitNotes() wraps them, and moves
         // the longest under the table.
         const QString note = bom::cutLineNote(c, Tr::tr("Not routed"), Tr::tr("A branch has no length"),
-                                              Tr::tr("Manual length"));
+                                              Tr::tr("Manual length"), bom::cableCutNotes(c, units));
         const std::vector<Cell> cells = {checkboxCell(),
                                          textCell(QString::number(++number)),
                                          textCell(c.circuitId),
@@ -641,7 +641,7 @@ std::vector<TableBlock> cableBlocks(const Harness &harness, const Library &libra
     block.heading = Tr::tr("Cables");
     block.columns = {{Tr::tr("Cable"), 0.9},       {Tr::tr("Kind"), 2.0},          {Tr::tr("Part number"), 1.6},
                      {Tr::tr("Wires"), 2.4},       {Tr::tr("Shield"), 0.9},        {Tr::tr("One twist every"), 1.2},
-                     {Tr::tr("Run length"), 1.2, Qt::AlignRight}};
+                     {Tr::tr("Length"), 1.2, Qt::AlignRight}};
     auto circuitOf = [&](const QString &wireId) {
         const auto it = std::find_if(harness.wires.begin(), harness.wires.end(),
                                      [&](const Wire &w) { return w.id == wireId; });
@@ -665,6 +665,9 @@ std::vector<TableBlock> cableBlocks(const Harness &harness, const Library &libra
         std::optional<double> run = calc::cableTypedLengthMm(harness, c);
         if (!run)
             run = calc::cableRunLengthMm(graph, harness, c);
+        // A bought cable is cut in one piece: as long as its line of the cut list (#34).
+        if (const calc::CableCut cut = calc::boughtCableCut(harness, graph, c); !cut.wires.empty())
+            run = cut.cutMm;
         // One conductor in a bought cable (a coax) is cut to that conductor's length.
         if (c.singleConductor() && c.source == CableSource::Bought) {
             run.reset();

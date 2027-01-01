@@ -4,6 +4,7 @@
 #include "calc/Bundle.h"
 #include "calc/Coax.h"
 #include "calc/Idents.h"
+#include "calc/PartFit.h"
 #include "calc/Protection.h"
 #include "calc/WireLength.h"
 #include "model/Contacts.h"
@@ -20,14 +21,14 @@
 namespace tbh::bom {
 
 QString cutLineNote(const CutLine &line, const QString &notRouted, const QString &noSegmentLength,
-                    const QString &manual)
+                    const QString &manual, const QStringList &cable)
 {
     QStringList parts;
     if (!line.cutMm)
         parts << (line.segmentWithoutLength ? noSegmentLength : notRouted);
     else if (line.overridden)
         parts << manual;
-    parts << line.pinNotes;
+    parts << cable << line.pinNotes;
     return parts.join(QStringLiteral("; "));
 }
 
@@ -70,6 +71,79 @@ void setIdents(CutLine &cut, const Library &library, const Wire &wire)
         for (const calc::IdentMarker &marker : calc::identMarkers(library, wire, digits))
             (endB ? cut.identColorsB : cut.identColorsA) << marker.color;
     }
+}
+
+// One line for a bought cable from the lines its wires would have (#34), in the cable's order.
+CutLine cableCutLine(const Harness &harness, const calc::LayoutGraph &graph, const Cable &cable, std::vector<CutLine> lines)
+{
+    const calc::CableCut cut = calc::boughtCableCut(harness, graph, cable);
+    // Where an end is, without its pin: wires can be drawn from either end.
+    auto place = [](const WireEnd &end) {
+        if (const auto *pin = std::get_if<PinRef>(&end))
+            return pin->connectorId;
+        if (const auto *splice = std::get_if<SpliceRef>(&end))
+            return splice->spliceId;
+        const auto *free = std::get_if<FreeEndRef>(&end);
+        return free ? free->freeEndId : QString();
+    };
+    // "ECU : 1" and "ECU : 2" are "ECU : 1, 2".
+    struct Ends
+    {
+        QStringList texts;
+        QString last; // what the last text starts with
+        void add(const QString &text)
+        {
+            const qsizetype colon = text.lastIndexOf(QLatin1String(" : "));
+            const QString start = colon < 0 ? QString() : text.left(colon + 3);
+            if (!start.isEmpty() && start == last)
+                texts.back() += QStringLiteral(", ") + text.mid(colon + 3);
+            else if (!texts.contains(text))
+                texts << text;
+            last = start;
+        }
+    } endsA, endsB;
+    QStringList circuits, names, colors, notes;
+    CutLine line;
+    const Wire *first = cut.wires.front().wire;
+    for (const calc::CableCut::Conductor &c : cut.wires) {
+        const auto it = std::find_if(lines.begin(), lines.end(), [&](const CutLine &l) { return l.wireId == c.wire->id; });
+        if (it == lines.end())
+            continue;
+        const bool turned = place(c.wire->endA) != place(first->endA) && place(c.wire->endB) != place(first->endB)
+                            && (place(c.wire->endA) == place(first->endB) || place(c.wire->endB) == place(first->endA));
+        endsA.add(turned ? it->endB : it->endA);
+        endsB.add(turned ? it->endA : it->endB);
+        for (const auto &[list, text] : {std::pair{&circuits, it->circuitId}, std::pair{&names, it->name},
+                                         std::pair{&colors, it->stripeColor.isEmpty() ? it->baseColor
+                                                                                      : it->baseColor + u'/' + it->stripeColor}})
+            if (!text.isEmpty())
+                *list << text;
+        for (const QString &note : std::as_const(it->pinNotes))
+            if (!notes.contains(note))
+                notes << note;
+        line.conductors.push_back({it->circuitId.isEmpty() ? it->name : it->circuitId, it->gauge, c.cutMm, it->shield,
+                                   turned ? it->identsB : it->identsA, turned ? it->identsA : it->identsB});
+        if (line.wireId.isEmpty()) {
+            line.wireId = it->wireId;
+            line.gauge = it->gauge;
+            line.wireTypeName = it->wireTypeName;
+        } else if (!it->shield && calc::gaugeAreaMm2(it->gauge) > calc::gaugeAreaMm2(line.gauge)) {
+            line.gauge = it->gauge;
+        }
+    }
+    line.circuitId = circuits.join(QStringLiteral(", "));
+    line.name = names.join(QStringLiteral(", "));
+    line.baseColor = colors.join(QStringLiteral(", "));
+    line.endA = endsA.texts.join(QStringLiteral("; "));
+    line.endB = endsB.texts.join(QStringLiteral("; "));
+    line.pinNotes = notes;
+    line.cables = {cable.label};
+    if (!cable.partNumber.trimmed().isEmpty())
+        line.wireTypeName = cable.partNumber.trimmed();
+    line.cutMm = cut.cutMm;
+    line.overridden = cut.typed;
+    line.segmentWithoutLength = cut.segmentWithoutLength;
+    return line;
 }
 
 // #16, #34: every wire of the cable, its shield too, came in one pre-made part, so the cable did
@@ -212,6 +286,8 @@ Bom buildBom(const Harness &harness, const Library &library)
     QHash<QString, QStringList> cableLabels;
     QSet<QString> shields;
     QHash<QString, const Cable *> coaxOf; // its center and its shield
+    QHash<QString, const Cable *> boughtOf; // #34: the wires and shield of any other bought cable
+    std::map<const Cable *, std::pair<size_t, std::vector<CutLine>>> boughtLines; // place in the cut list, lines
     for (const Cable &c : harness.cables) {
         if (c.coax) {
             coaxOf.insert(c.wireIds.front(), &c);
@@ -222,11 +298,15 @@ Bom buildBom(const Harness &harness, const Library &library)
             cableLabels[id].append(c.label);
             if (c.source == CableSource::Bought)
                 notWire.insert(id);
+            if (c.source == CableSource::Bought && !c.coax && !boughtOf.contains(id))
+                boughtOf.insert(id, &c);
         }
         if (c.shielded()) {
             cableLabels[c.shieldWireId].append(c.label);
             shields.insert(c.shieldWireId);
             notWire.insert(c.shieldWireId);
+            if (c.source == CableSource::Bought && !c.coax && !boughtOf.contains(c.shieldWireId))
+                boughtOf.insert(c.shieldWireId, &c);
         }
     }
 
@@ -296,6 +376,13 @@ Bom buildBom(const Harness &harness, const Library &library)
             bom.supplied.push_back(line);
             continue;
         }
+        if (const Cable *cable = boughtOf.value(w.id)) {
+            auto [it, isNew] = boughtLines.try_emplace(cable, bom.cutList.size(), std::vector<CutLine>{});
+            if (isNew)
+                bom.cutList.push_back({}); // filled in below
+            it->second.second.push_back(cut);
+            continue;
+        }
         bom.cutList.push_back(cut);
         if (notWire.contains(w.id))
             continue;
@@ -320,6 +407,8 @@ Bom buildBom(const Harness &harness, const Library &library)
         else
             ++line.piecesWithoutLength;
     }
+    for (auto &[cable, lines] : boughtLines)
+        bom.cutList[lines.first] = cableCutLine(harness, graph, *cable, std::move(lines.second));
     for (WireLine &line : bom.wires)
         line.lengthWithWasteMm = line.lengthMm * (1.0 + settings.wasteFactorWirePercent / 100.0);
 
@@ -365,7 +454,10 @@ Bom buildBom(const Harness &harness, const Library &library)
         const Wire *only = c.singleConductor() && c.source == CableSource::Bought ? wireById.value(c.wireIds.front()) : nullptr;
         std::optional<double> lengthMm;
         bool manuallyTyped = false;
-        if (only) {
+        if (const calc::CableCut cut = calc::boughtCableCut(harness, graph, c); !cut.wires.empty()) {
+            lengthMm = cut.cutMm;
+            manuallyTyped = cut.typed;
+        } else if (only) {
             if (const calc::WireLength length = calc::wireLength(harness, graph, *only); length.isKnown()) {
                 lengthMm = length.cutMm;
                 manuallyTyped = only->lengthOverrideMm.has_value() && !only->premade.isSet();
@@ -771,6 +863,9 @@ Bom buildBom(const Harness &harness, const Library &library)
     }
     bom.parts = parts.take();
     for (PartLine &line : bom.parts) { // #37
+        if (line.category == PartCategory::Splice && line.description.isEmpty())
+            if (const SplicePart *part = library.splicePart(line.partNumber))
+                line.description = part->description;
         const std::optional<PinPartKind> kind = line.category == PartCategory::Terminal ? std::optional(PinPartKind::Terminal)
                                                 : line.category == PartCategory::Seal   ? std::optional(PinPartKind::Seal)
                                                 : line.category == PartCategory::CavityPlug

@@ -80,6 +80,9 @@ run the `screenshots`/`screenshot` test functions in `tests/app`.
   library README if it says otherwise. Others submit theirs with the GitHub form `.github/ISSUE_TEMPLATE/submit-a-connector.yml`
   (label `connector`; live only once it is on `main`); those go into the next version (v0.1.5). Holley Terminator X and X Max are two devices (split 2027-01-01), J1A and J1B only so far:
   Dale is adding the power plugs of both and the X Max's throttle and transmission plugs.
+  Splices and bought cables (plan section 13): #47 `Library::spliceParts` (`SplicePart`, Splices tab `SplicePartsPage`,
+  `calc::splicePartMessages`, `calc::spliceBody`, `Splice::buildUp`, `SpliceItem::setPartWarning`; none seeded), #34 a bought
+  cable is one cut list line (`CutLine::conductors`, `calc::boughtCableCut`, `cableCutNotes`) and the BOM orders that length.
   Not verified: pointing squares on a real printer (balloons printed fine for Dale), CI, Windows/macOS packages with Qt SVG.
 - **v0.1.3 merged to `main` and tagged** (built on branch `v.0.1.3_work`; release notes in `CHANGELOG.md`). Released early by
   Dale's choice (2026-12-23). Plan and decisions are in `docs/V0.1.3_PLAN.md`; standing rules in `docs/REQUIREMENTS.md`

@@ -39,9 +39,12 @@ Harness sharedCopy(Harness h, const Library &library, const SharedCopyOptions &o
         h.info.author.clear();
         h.info.revisions.clear();
     }
-    if (!options.tools)
+    if (!options.tools) {
         for (PinPart &p : h.library.pinParts)
             p.tools = {};
+        for (SplicePart &p : h.library.spliceParts)
+            p.crimper.clear();
+    }
     if (!options.pictures) {
         for (Connector &c : h.connectors)
             c.picture.clear();

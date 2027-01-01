@@ -1319,4 +1319,169 @@ bool CoaxPartsPage::store(std::vector<CoaxPart> *parts, QString *error)
     return true;
 }
 
+// ---- SplicePartsPage ----------------------------------------------------------------
+
+SplicePartsPage::SplicePartsPage(QWidget *parent)
+    : QWidget(parent)
+    , m_filter(new QLineEdit(this))
+    , m_table(new QTableWidget(0, ColumnCount, this))
+{
+    auto *notice = new QLabel(tr("Splices you crimp or solder on, picked in a splice's Properties. <i>Butt</i>: each end "
+                                 "takes the wire sizes given. <i>Parallel</i>: one barrel, all its wires together do. A "
+                                 "splice soldered or welded without a part needs no entry."),
+                              this);
+    notice->setWordWrap(true);
+    m_filter->setPlaceholderText(tr("Filter by part number, maker, description..."));
+    m_filter->setClearButtonEnabled(true);
+    m_filter->setAccessibleName(tr("Filter splices"));
+    m_table->setObjectName(u"spliceParts"_s);
+    m_table->setAccessibleName(tr("Splices"));
+    m_table->setHorizontalHeaderLabels({tr("Part number"), tr("Style"), tr("Manufacturer"), tr("Description"), tr("Wire from"),
+                                        tr("Wire to"), tr("Outer Ø (mm)"), tr("Length (mm)"), tr("Crimper"), QString()});
+    for (int column : {WireMin, WireMax})
+        m_table->horizontalHeaderItem(column)->setToolTip(
+            tr("The smallest and the largest total wire, e.g. \"22 AWG\", \"0.5 mm²\" or \"20 AWG / 0.5 mm²\"."));
+    m_table->horizontalHeaderItem(OuterDiameter)
+        ->setToolTip(tr("The splice's own diameter: the heat shrink over it must be at least this large."));
+    m_table->verticalHeader()->hide();
+    m_table->setSelectionBehavior(QAbstractItemView::SelectRows);
+    TableColumns *columns = TableColumns::install(m_table, u"library/spliceParts"_s,
+                                                  {u"partNumber"_s, u"style"_s, u"manufacturer"_s, u"description"_s,
+                                                   u"wireMin"_s, u"wireMax"_s, u"outerDiameter"_s, u"length"_s, u"crimper"_s,
+                                                   u"approximate"_s});
+    columns->setMenuName(Approximate, tr("Approximate"));
+    sortOnHeaderClick(m_table);
+    auto *add = new QPushButton(tr("Add"), this);
+    auto *remove = new QPushButton(tr("Remove"), this);
+    auto *buttons = new QHBoxLayout;
+    buttons->addWidget(add);
+    buttons->addWidget(remove);
+    buttons->addStretch();
+    auto *layout = new QVBoxLayout(this);
+    layout->addWidget(notice);
+    layout->addWidget(m_filter);
+    layout->addWidget(m_table, 1);
+    layout->addLayout(buttons);
+    connect(m_filter, &QLineEdit::textChanged, this, &SplicePartsPage::applyFilter);
+    connect(add, &QPushButton::clicked, this, [this] {
+        m_filter->clear();
+        SplicePart part;
+        part.partNumber = tr("NEW-SPLICE");
+        addRow(part, -1);
+        m_table->setCurrentCell(m_table->rowCount() - 1, PartNumber);
+        m_table->scrollToBottom();
+        m_table->editItem(m_table->item(m_table->rowCount() - 1, PartNumber));
+    });
+    connect(remove, &QPushButton::clicked, this, [this] {
+        QList<int> rows;
+        for (const QModelIndex &index : m_table->selectionModel()->selectedRows())
+            rows << index.row();
+        std::sort(rows.begin(), rows.end(), std::greater<>());
+        for (int row : rows)
+            m_table->removeRow(row);
+    });
+}
+
+void SplicePartsPage::load(const std::vector<SplicePart> &parts)
+{
+    m_loaded = parts;
+    m_table->setRowCount(0);
+    for (size_t i = 0; i < m_loaded.size(); ++i)
+        addRow(m_loaded[i], int(i));
+    applyFilter();
+    TableColumns::find(m_table)->fitColumns(Description);
+    m_table->resizeRowsToContents();
+}
+
+void SplicePartsPage::addRow(const SplicePart &p, int loaded)
+{
+    const int row = m_table->rowCount();
+    m_table->insertRow(row);
+    auto *partNumber = new QTableWidgetItem(p.partNumber);
+    partNumber->setData(Qt::UserRole, loaded);
+    m_table->setItem(row, PartNumber, partNumber);
+    auto *style = new QComboBox;
+    style->addItem(tr("Butt"), int(SpliceStyle::Butt));
+    style->addItem(tr("Parallel"), int(SpliceStyle::Parallel));
+    style->setCurrentIndex(style->findData(int(p.style)));
+    // Under the drop-down, its text for sorting, as in PinPartsPage::addRow().
+    auto *styleName = new QTableWidgetItem(style->currentText());
+    styleName->setFlags(Qt::ItemIsEnabled);
+    m_table->setItem(row, Style, styleName);
+    connect(style, &QComboBox::currentTextChanged, m_table, [styleName](const QString &text) { styleName->setText(text); });
+    m_table->setCellWidget(row, Style, style);
+    m_table->setItem(row, Manufacturer, new QTableWidgetItem(p.manufacturer));
+    m_table->setItem(row, Description, new QTableWidgetItem(p.description));
+    m_table->setItem(row, WireMin, new QTableWidgetItem(wireRatingText(p.wireMin, p.wireMinMm2)));
+    m_table->setItem(row, WireMax, new QTableWidgetItem(wireRatingText(p.wireMax, p.wireMaxMm2)));
+    m_table->setItem(row, OuterDiameter, new QTableWidgetItem(number(p.outerDiameterMm)));
+    m_table->setItem(row, Length, new QTableWidgetItem(number(p.lengthMm)));
+    m_table->setItem(row, Crimper, new QTableWidgetItem(p.crimper));
+    auto *approx = new QTableWidgetItem(p.approximate ? tr("approx.") : QString());
+    approx->setFlags(Qt::ItemIsEnabled);
+    m_table->setItem(row, Approximate, approx);
+}
+
+void SplicePartsPage::applyFilter()
+{
+    for (int row = 0; row < m_table->rowCount(); ++row) {
+        QStringList fields;
+        for (int column : {PartNumber, Style, Manufacturer, Description})
+            fields << m_table->item(row, column)->text();
+        m_table->setRowHidden(row, !matchesFilter(m_filter->text(), fields));
+    }
+}
+
+bool SplicePartsPage::store(std::vector<SplicePart> *parts, QString *error)
+{
+    std::vector<std::pair<int, SplicePart>> result; // (loaded index, part)
+    QSet<QString> seen;
+    for (int row = 0; row < m_table->rowCount(); ++row) {
+        auto text = [&](int column) { return m_table->item(row, column)->text().trimmed(); };
+        const int loaded = m_table->item(row, PartNumber)->data(Qt::UserRole).toInt();
+        SplicePart p;
+        if (loaded >= 0 && loaded < int(m_loaded.size())) {
+            p.extra = m_loaded[size_t(loaded)].extra;
+            p.approximate = m_loaded[size_t(loaded)].approximate;
+        }
+        p.partNumber = text(PartNumber);
+        p.style = SpliceStyle(static_cast<QComboBox *>(m_table->cellWidget(row, Style))->currentData().toInt());
+        p.manufacturer = text(Manufacturer);
+        p.description = text(Description);
+        p.crimper = text(Crimper);
+        if (p.partNumber.isEmpty()) {
+            *error = tr("A splice needs a part number.");
+            return false;
+        }
+        for (const auto &[column, gauge, mm2] :
+             {std::tuple{WireMin, &p.wireMin, &p.wireMinMm2}, std::tuple{WireMax, &p.wireMax, &p.wireMaxMm2}}) {
+            if (!parseWireRating(text(column), gauge, mm2)) {
+                *error = tr("Splice %1: \"%2\" is not a wire size such as 18 AWG, 0.75 mm² or 16 AWG / 1.5 mm².")
+                             .arg(p.partNumber, text(column));
+                return false;
+            }
+        }
+        bool okDiameter = false, okLength = false;
+        p.outerDiameterMm = parseOptionalNumber(text(OuterDiameter), &okDiameter);
+        p.lengthMm = parseOptionalNumber(text(Length), &okLength);
+        if (!okDiameter || !okLength) {
+            *error = tr("Splice %1: the diameter and length must be positive numbers in millimeters.").arg(p.partNumber);
+            return false;
+        }
+        if (seen.contains(p.partNumber)) {
+            *error = tr("Splice %1 is listed twice.").arg(p.partNumber);
+            return false;
+        }
+        seen.insert(p.partNumber);
+        result.emplace_back(loaded, std::move(p));
+    }
+    std::stable_sort(result.begin(), result.end(), [](const auto &a, const auto &b) {
+        return (a.first < 0 ? INT_MAX : a.first) < (b.first < 0 ? INT_MAX : b.first);
+    });
+    parts->clear();
+    for (auto &[loaded, p] : result)
+        parts->push_back(std::move(p));
+    return true;
+}
+
 } // namespace tbh::app

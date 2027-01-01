@@ -100,6 +100,7 @@ LibraryPanel::LibraryPanel(const Library &library, QWidget *parent)
     , m_bootParts(new BootPartsPage(this))
     , m_identParts(new IdentPartsPage(this))
     , m_coaxParts(new CoaxPartsPage(this))
+    , m_spliceParts(new SplicePartsPage(this))
     , m_prices(new PricesPage(this))
 {
     resize(1000, 600);
@@ -183,6 +184,7 @@ LibraryPanel::LibraryPanel(const Library &library, QWidget *parent)
     tabs->addTab(sleevingPage, tr("Sleeving"));
     tabs->addTab(m_connectorParts, tr("Connectors"));
     tabs->addTab(m_pinParts, tr("Terminals, Seals && Plugs"));
+    tabs->addTab(m_spliceParts, tr("Splices"));
     tabs->addTab(m_bootParts, tr("Boots"));
     tabs->addTab(m_identParts, tr("Ident Markers"));
     tabs->addTab(m_coaxParts, tr("Coax"));
@@ -381,7 +383,7 @@ void LibraryPanel::loadPages()
 {
     std::vector<TablePlace> places;
     for (QWidget *page : {static_cast<QWidget *>(m_sleevings), static_cast<QWidget *>(m_pinParts),
-                          static_cast<QWidget *>(m_identParts), static_cast<QWidget *>(m_coaxParts),
+                          static_cast<QWidget *>(m_identParts), static_cast<QWidget *>(m_coaxParts), static_cast<QWidget *>(m_spliceParts),
                           static_cast<QWidget *>(m_prices)}) {
         if (auto *table = qobject_cast<QTableWidget *>(page))
             places.emplace_back(table);
@@ -395,6 +397,7 @@ void LibraryPanel::loadPages()
     m_bootParts->load(m_library.bootParts);
     m_identParts->load(m_library.identParts);
     m_coaxParts->load(m_library.coaxParts);
+    m_spliceParts->load(m_library.spliceParts);
     m_prices->load(m_library);
     for (const TablePlace &place : places)
         place.restore();
@@ -451,7 +454,7 @@ bool LibraryPanel::importPartsCsv(const QByteArray &data, QString *summary)
 {
     const io::PartsCsv parts = io::readPartsCsv(data);
     if (parts.connectorParts.empty() && parts.pinParts.empty() && parts.bootParts.empty()
-        && parts.identParts.empty()) {
+        && parts.identParts.empty() && parts.spliceParts.empty()) {
         *summary = tr("No parts were imported.");
         if (!parts.problems.isEmpty())
             *summary += u'\n' + parts.problems.join(u'\n');
@@ -462,7 +465,7 @@ bool LibraryPanel::importPartsCsv(const QByteArray &data, QString *summary)
     if (!m_connectorParts->store(&m_library.connectorParts, &error)
         || !m_pinParts->store(&m_library.pinParts, &error) || !m_bootParts->store(&m_library.bootParts, &error)
         || !m_identParts->store(&m_library.identParts, &error)
-        || !m_coaxParts->store(&m_library.coaxParts, &error)) {
+        || !m_coaxParts->store(&m_library.coaxParts, &error) || !m_spliceParts->store(&m_library.spliceParts, &error)) {
         *summary = tr("Fix this before importing: %1").arg(error);
         return false;
     }
@@ -476,6 +479,7 @@ bool LibraryPanel::importPartsCsv(const QByteArray &data, QString *summary)
     m_bootParts->load(m_library.bootParts);
     m_identParts->load(m_library.identParts);
     m_coaxParts->load(m_library.coaxParts);
+    m_spliceParts->load(m_library.spliceParts);
     QStringList lines{tr("Imported %1 new parts and replaced %2 with the same part number.").arg(added).arg(replaced)};
     if (!parts.problems.isEmpty()) {
         constexpr qsizetype kShown = 20;
@@ -533,6 +537,7 @@ void LibraryPanel::takeSupplierParts(const Library &library, const std::vector<i
     m_connectorParts->load(m_library.connectorParts);
     m_pinParts->load(m_library.pinParts);
     m_bootParts->load(m_library.bootParts);
+    m_spliceParts->load(m_library.spliceParts);
     // They stay marked approximate until the user edits them: save() compares with m_original.
     auto keep = [](auto &list, const auto &entry, auto same) {
         const auto it = std::find_if(list.begin(), list.end(), same);
@@ -547,6 +552,8 @@ void LibraryPanel::takeSupplierParts(const Library &library, const std::vector<i
             keep(m_original.connectorParts, *m_library.connectorPart(part.partNumber), byNumber);
         } else if (part.type == io::SupplierPartType::Boot) {
             keep(m_original.bootParts, *m_library.bootPart(part.partNumber), byNumber);
+        } else if (part.type == io::SupplierPartType::Splice) {
+            keep(m_original.spliceParts, *m_library.splicePart(part.partNumber), byNumber);
         } else {
             const PinPartKind kind = part.type == io::SupplierPartType::Terminal ? PinPartKind::Terminal
                                      : part.type == io::SupplierPartType::Seal   ? PinPartKind::Seal
@@ -796,6 +803,15 @@ bool LibraryPanel::save()
         if (!old || compare != p)
             p.approximate = false;
     }
+    for (SplicePart &p : m_library.spliceParts) {
+        const SplicePart *old = m_original.splicePart(p.partNumber);
+        SplicePart compare = old ? *old : SplicePart{};
+        compare.approximate = p.approximate;
+        compare.extra = p.extra;
+        compare.crimper = p.crimper; // as for terminals
+        if (!old || compare != p)
+            p.approximate = false;
+    }
     emit saveRequested();
     return true;
 }
@@ -817,6 +833,7 @@ bool LibraryPanel::storeAll(QString *error)
     take([this](QString *e) { return m_bootParts->store(&m_library.bootParts, e); });
     take([this](QString *e) { return m_identParts->store(&m_library.identParts, e); });
     take([this](QString *e) { return m_coaxParts->store(&m_library.coaxParts, e); });
+    take([this](QString *e) { return m_spliceParts->store(&m_library.spliceParts, e); });
     if (errors.isEmpty())
         return true;
     *error = errors.first();
@@ -937,6 +954,8 @@ void LibraryPanel::listOthers()
             offer(p, other.name);
         for (const CoaxPart &p : other.library.coaxParts)
             offer(p, other.name);
+        for (const SplicePart &p : other.library.spliceParts)
+            offer(p, other.name);
     }
     m_others->resizeColumnsToContents();
     filterOthers();
@@ -981,6 +1000,10 @@ void LibraryPanel::addOtherRow(const OtherEntry &entry, const QString &library)
         Text operator()(const BootPart &p) const
         {
             return {LibraryPanel::tr("Boot"), p.partNumber, p.description, p.approximate, {p.manufacturer, p.family}};
+        }
+        Text operator()(const SplicePart &p) const
+        {
+            return {LibraryPanel::tr("Splice"), p.partNumber, p.description, p.approximate, {p.manufacturer}};
         }
         Text operator()(const CoaxPart &p) const
         {
@@ -1039,6 +1062,7 @@ bool LibraryPanel::copyOtherEntries(QList<int> rows)
     m_bootParts->load(m_library.bootParts);
     m_identParts->load(m_library.identParts);
     m_coaxParts->load(m_library.coaxParts);
+    m_spliceParts->load(m_library.spliceParts);
     updateButtons();
     return true;
 }

@@ -122,6 +122,18 @@ bool isFactorySplice(const Harness &harness, const QString &spliceId)
     return factory;
 }
 
+SpliceBody spliceBody(const Library &library, const Splice &splice)
+{
+    SpliceBody body{splice.bodyDiameterMm, splice.bodyLengthMm};
+    if (const SplicePart *part = library.splicePart(splice.partNumber)) {
+        if (!body.diameterMm)
+            body.diameterMm = part->outerDiameterMm;
+        if (!body.lengthMm)
+            body.lengthMm = part->lengthMm;
+    }
+    return body;
+}
+
 SpliceCoveringPick spliceCoveringPart(const Harness &harness, const Library &library, const Splice &splice)
 {
     SpliceCoveringPick pick;
@@ -143,9 +155,10 @@ SpliceCoveringPick spliceCoveringPart(const Harness &harness, const Library &lib
     pick.bundleMm = bundle.diameterMm;
     pick.wireCount = bundle.wireCount;
     constexpr double kTolerance = 0.05; // mm: sizes equal as printed (1 in typed, 25.4 kept)
-    pick.tooShort = splice.bodyLengthMm && covering.lengthMm + kTolerance < *splice.bodyLengthMm;
+    const SpliceBody ownSize = spliceBody(library, splice);
+    pick.tooShort = ownSize.lengthMm && covering.lengthMm + kTolerance < *ownSize.lengthMm;
     const double margin = harness.settings.sleevingDiameterMarginPercent;
-    const double body = splice.bodyDiameterMm.value_or(0.0);
+    const double body = ownSize.diameterMm.value_or(0.0);
     auto check = [&](const Sleeving &s) {
         if (s.innerDiameterMm + kTolerance < body)
             return SleevingFit::TooSmall;

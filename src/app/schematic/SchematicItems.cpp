@@ -700,6 +700,14 @@ void SpliceItem::setHighlighted(bool on)
     update();
 }
 
+void SpliceItem::setPartWarning(const QString &message)
+{
+    if (message == m_partWarning)
+        return;
+    m_partWarning = message;
+    update();
+}
+
 QRectF SpliceItem::boundingRect() const
 {
     return QRectF(-60, -30, 120, 30 + kRadius + 4).united(symbolRect(kRadius + 1));
@@ -769,7 +777,13 @@ void SpliceItem::paint(QPainter *painter, const QStyleOptionGraphicsItem *, QWid
     font.setBold(true);
     painter->setFont(font);
     painter->setPen(text);
-    painter->drawText(QRectF(-60, -28, 120, 18), Qt::AlignCenter, m_splice.label);
+    // As on a free end: the label left of the mark, the mark at its end.
+    const QRectF labelRect = m_partWarning.isEmpty() ? QRectF(-60, -28, 120, 18) : QRectF(-60, -28, 102, 18);
+    painter->drawText(labelRect, Qt::AlignCenter, m_splice.label);
+    if (!m_partWarning.isEmpty()) {
+        const qreal labelEnd = labelRect.center().x() + painter->fontMetrics().horizontalAdvance(m_splice.label) / 2.0;
+        drawWarningMark(painter, QRectF(std::min<qreal>(labelEnd + 4, 43), -27, 14, 14), pal);
+    }
 }
 
 // ---- ConnectionListItem -------------------------------------------------------

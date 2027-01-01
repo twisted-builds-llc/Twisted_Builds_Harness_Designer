@@ -69,6 +69,7 @@ QString typeName(SupplierPartType type)
     case SupplierPartType::Seal: return SupplierImportDialog::tr("Seal");
     case SupplierPartType::Plug: return SupplierImportDialog::tr("Cavity plug");
     case SupplierPartType::Boot: return SupplierImportDialog::tr("Boot");
+    case SupplierPartType::Splice: return SupplierImportDialog::tr("Splice");
     }
     return {};
 }
@@ -148,7 +149,7 @@ SupplierImportDialog::SupplierImportDialog(const io::SupplierTable &table, const
     auto *typeLabel = new QLabel(tr("&Type of the selected rows:"), this);
     typeLabel->setBuddy(m_type);
     m_type->setObjectName(u"supplierType"_s);
-    for (int t = 0; t <= int(SupplierPartType::Boot); ++t)
+    for (int t = 0; t <= int(SupplierPartType::Splice); ++t)
         m_type->addItem(typeName(SupplierPartType(t)));
     m_type->setCurrentIndex(-1);
     m_type->setPlaceholderText(tr("Choose..."));
@@ -306,7 +307,7 @@ void SupplierImportDialog::refreshPreview()
             price = tr("%1 for %2 or more").arg(price, QLocale().toString(part.minQuantity));
         const QStringList texts{QString(), result, typeName(part.type), part.partNumber, part.manufacturer, part.description,
                                 part.family, housing ? contacts : QString(), housing ? part.cavities : QString(),
-                                part.type == SupplierPartType::Terminal ? wires.join(tr(" to ")) : QString(), price};
+                                part.type == SupplierPartType::Terminal || part.type == SupplierPartType::Splice ? wires.join(tr(" to ")) : QString(), price};
         for (int column = Result; column < ColumnCount; ++column) {
             QTableWidgetItem *item = m_preview->item(row, column);
             if (!item) {

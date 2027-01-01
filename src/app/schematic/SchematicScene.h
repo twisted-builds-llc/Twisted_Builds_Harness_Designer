@@ -180,6 +180,7 @@ private:
     void applyPartWarnings();
     void applyPartWarnings(ConnectorItem *item);
     void applyPartWarnings(FreeEndItem *item);
+    void applyPartWarnings(SpliceItem *item);
 
     HarnessModel *m_model;
     SelectionModel *m_selection;

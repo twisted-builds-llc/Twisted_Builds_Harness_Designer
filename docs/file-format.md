@@ -341,7 +341,10 @@ its own ends.
   may pick. Older versions keep the key unchanged on save. The library part it uses (for Auto,
   the one picked when saving) is embedded in `library.json`.
 - `bodyDiameterMm`, `bodyLengthMm` (v0.1.3, optional, written only when set; no schema bump):
-  the size of the splice itself. Heat shrink smaller than either is a warning.
+  the size of the splice itself. Heat shrink smaller than either is a warning. Absent: the
+  library's `spliceParts` entry for `partNumber` gives it.
+- `buildUp` (v0.1.4, #47, optional, written only when `true`; no schema bump): spare strands are
+  crimped in with wires too small for the splice, so they are not reported as too small.
 
 ## `freeEnds.json`
 
@@ -744,6 +747,27 @@ with new ids; embedded parts the user's libraries lack are added to the drawing'
 - `impedanceOhm`, `outerDiameterMm` (over the jacket) and `centerGauge` are optional.
 - The coaxes the harness uses are embedded on save.
 
+### Splices (`spliceParts`; v0.1.4, #47)
+
+```json
+{
+  "spliceParts": [
+    {
+      "approximate": true, "crimper": "", "description": "Example", "lengthMm": 15, "manufacturer": "",
+      "outerDiameterMm": 3.2, "partNumber": "EXAMPLE-SPLICE", "style": "butt",
+      "wireMax": { "system": "awg", "value": 18 }, "wireMin": { "system": "awg", "value": 22 }
+    }
+  ]
+}
+```
+
+- Optional; written only when the library has some. Identified by `partNumber`.
+- `style`: `butt` (each end takes `wireMin` to `wireMax`) | `parallel` (one barrel: all its wires
+  together do).
+- `wireMin` / `wireMax`, `wireMinMm2` / `wireMaxMm2` are as for `pinParts`; they and the splice's own
+  `outerDiameterMm` and `lengthMm` are optional.
+- The splices the harness uses are embedded on save.
+
 ## `bom.json`
 
 Only the rows the user adds by hand are stored; wire, sleeving and part lines are generated
@@ -821,17 +845,19 @@ semicolon separated, quotes allowed, UTF-8. *Save CSV Template...* writes an exa
 
 | Column | Used for | Value |
 |---|---|---|
-| Type | all (required) | `housing`, `terminal`, `seal`, `plug`, `boot` or `ident` |
+| Type | all (required) | `housing`, `terminal`, `seal`, `plug`, `boot`, `ident` or `splice` |
 | Part number | all (required) | replaces a library entry with the same number (and kind) |
 | Manufacturer, Description | all | text |
 | Family, Contacts | housings | text; `male`/`pins`, `female`/`sockets` or `none` |
 | Cavities | housings (required) | label pattern: `1-12`, `A1-A8, B1-B8` |
 | Terminals, Seals, Plugs | housings | part numbers separated by `;` or `,` |
-| Wire from, Wire to | terminals | `20 AWG`, `0.5 mm2`; no unit = AWG |
+| Wire from, Wire to | terminals, splices | `20 AWG`, `0.5 mm2`; no unit = AWG |
 | Insulation min, Insulation max | terminals, seals, ident markers | outer diameter in mm |
-| Crimper, Locator, Extraction tool, Insertion tool | terminals, seals, plugs | text (v0.1.4). Left empty, a replaced part keeps the tools it has |
+| Crimper, Locator, Extraction tool, Insertion tool | terminals, seals, plugs; splices: crimper | text (v0.1.4). Left empty, a replaced part keeps the tools it has |
 | Lines | terminals | the lines of a contact that carries several: `"Center, Shield"`, `"1-8, Shield"` (quoted; v0.1.4). Left empty, a replaced part keeps those it has |
 | Digit, Color, Size | ident markers | the digit, 0 to 9 (required); a color code such as `RED`; text (v0.1.4) |
+| Splice style | splices | `butt` (default) or `parallel` (v0.1.4) |
+| Outer diameter, Length | splices | the splice's own size in mm (v0.1.4) |
 | Boot kind | boots | `straight` (default), `45`, `90`, `t`, `y`, `multi-leg` or `inline` |
 | Material, Adhesive | boots | text |
 | Openings | boots | `label expanded/recovered` per opening in mm, separated by `;`, connector end first: `A 25.4/11.4; B 12.7/4.3`; sizes may be left out (`A; B`) |
