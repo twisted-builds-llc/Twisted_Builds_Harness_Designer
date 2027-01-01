@@ -498,6 +498,12 @@ void BomView::refresh()
     };
     m_filling = true;
 
+    // Without waste, "With waste" only repeats Length.
+    const bool wireWaste = h.settings.wasteFactorWirePercent > 0;
+    TableColumns::find(m_wires)->setColumnUnused(5, !wireWaste);
+    TableColumns::find(m_cables)->setColumnUnused(4, !wireWaste);
+    TableColumns::find(m_sleeving)->setColumnUnused(4, h.settings.wasteFactorSleevingPercent <= 0);
+
     m_wires->setRowCount(int(m_bom.wires.size()));
     for (int r = 0; r < int(m_bom.wires.size()); ++r) {
         const bom::WireLine &w = m_bom.wires[size_t(r)];

@@ -720,8 +720,9 @@ Settings readSettings(ObjectReader r)
             fail(Tr::tr("settings.stripAllowanceMm.%1 must be a number.").arg(it.key()));
         s.stripAllowanceMm[*type] = it.value().toDouble();
     }
-    s.wasteFactorWirePercent = r.number("wasteFactorWirePercent", s.wasteFactorWirePercent);
-    s.wasteFactorSleevingPercent = r.number("wasteFactorSleevingPercent", s.wasteFactorSleevingPercent);
+    // Always written; a file without them means what it did when 5 % was the default (before 0.1.4).
+    s.wasteFactorWirePercent = r.number("wasteFactorWirePercent", 5.0);
+    s.wasteFactorSleevingPercent = r.number("wasteFactorSleevingPercent", 5.0);
     s.lengthRoundingIncrementMm = r.number("lengthRoundingIncrementMm", s.lengthRoundingIncrementMm);
     s.sleevingDiameterMarginPercent =
         r.number("sleevingDiameterMarginPercent", s.sleevingDiameterMarginPercent);

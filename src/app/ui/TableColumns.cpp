@@ -113,14 +113,19 @@ void TableColumns::restore()
     for (int visual = 0; visual < order.size(); ++visual)
         header->moveSection(header->visualIndex(int(m_keys.indexOf(order[visual]))), visual);
     const QStringList hidden = settings.value(settingsKey(QStringLiteral("hidden"))).toStringList();
+    m_hidden.clear();
     int shown = 0;
     for (int logical = 0; logical < m_keys.size(); ++logical) {
         const bool hide = hidden.contains(m_keys[logical]);
         header->setSectionHidden(logical, hide);
+        if (hide)
+            m_hidden.insert(logical);
         shown += !hide;
     }
-    if (shown == 0) // never all hidden
+    if (shown == 0) { // never all hidden
         header->setSectionHidden(header->logicalIndex(0), false);
+        m_hidden.remove(header->logicalIndex(0));
+    }
     m_restoring = false;
     applyWidths();
 }
@@ -159,7 +164,7 @@ QStringList TableColumns::hiddenKeys() const
 {
     QStringList keys;
     for (int logical = 0; logical < m_keys.size(); ++logical) {
-        if (m_table->horizontalHeader()->isSectionHidden(logical))
+        if (m_hidden.contains(logical))
             keys << m_keys[logical];
     }
     return keys;
@@ -207,13 +212,31 @@ void TableColumns::moveColumn(int logical, int steps)
 void TableColumns::setColumnShown(int logical, bool shown)
 {
     QHeaderView *header = m_table->horizontalHeader();
-    if (logical < 0 || logical >= m_keys.size() || header->isSectionHidden(logical) == !shown)
+    if (logical < 0 || logical >= m_keys.size() || m_unused.contains(logical) || header->isSectionHidden(logical) == !shown)
         return;
     if (!shown && visibleKeys().size() <= 1)
         return;
     header->setSectionHidden(logical, !shown);
+    if (shown)
+        m_hidden.remove(logical);
+    else
+        m_hidden.insert(logical);
     save();
     emit columnsChanged();
+}
+
+void TableColumns::setColumnUnused(int logical, bool unused)
+{
+    if (logical < 0 || logical >= m_keys.size() || m_unused.contains(logical) == unused)
+        return;
+    QHeaderView *header = m_table->horizontalHeader();
+    if (unused && !header->isSectionHidden(logical) && visibleKeys().size() <= 1)
+        return;
+    if (unused)
+        m_unused.insert(logical);
+    else
+        m_unused.remove(logical);
+    header->setSectionHidden(logical, unused || m_hidden.contains(logical));
 }
 
 void TableColumns::reset()
@@ -225,8 +248,9 @@ void TableColumns::reset()
     m_restoring = true;
     for (int logical = 0; logical < m_keys.size(); ++logical) {
         header->moveSection(header->visualIndex(logical), logical);
-        header->setSectionHidden(logical, false);
+        header->setSectionHidden(logical, m_unused.contains(logical));
     }
+    m_hidden.clear();
     m_restoring = false;
     if (hadWidths)
         m_table->resizeColumnsToContents();
@@ -281,6 +305,8 @@ QMenu *TableColumns::createMenu(int logical, QWidget *parent)
     menu->addSection(tr("Show Columns"));
     for (int visual = 0; visual < m_keys.size(); ++visual) {
         const int column = header->logicalIndex(visual);
+        if (m_unused.contains(column))
+            continue;
         QAction *toggle = menu->addAction(menuName(column));
         toggle->setCheckable(true);
         toggle->setChecked(!header->isSectionHidden(column));

@@ -68,8 +68,9 @@ struct Settings {
     double serviceLoopPercent = 0.0;
     // Missing entries mean 0 mm.
     std::map<EndType, double> stripAllowanceMm;
-    double wasteFactorWirePercent = 5.0;
-    double wasteFactorSleevingPercent = 5.0;
+    // Extra to order, on top of the cut lengths: none unless the user asks for it.
+    double wasteFactorWirePercent = 0.0;
+    double wasteFactorSleevingPercent = 0.0;
     double lengthRoundingIncrementMm = 1.0;
     double sleevingDiameterMarginPercent = 10.0;
     // Extra length a conductor of a built twisted cable needs for its twist, as a percentage

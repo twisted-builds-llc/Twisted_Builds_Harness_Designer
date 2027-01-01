@@ -82,8 +82,8 @@ Loading fails with a message if:
     "sleevingDiameterMarginPercent": 10,
     "stripAllowanceMm": { "pin": 6, "ringTerminal": 8.5 },
     "twistTakeUpPercent": 5,
-    "wasteFactorSleevingPercent": 5,
-    "wasteFactorWirePercent": 5
+    "wasteFactorSleevingPercent": 0,
+    "wasteFactorWirePercent": 0
   },
   "units": "in"
 }
@@ -92,6 +92,8 @@ Loading fails with a message if:
 - `partNumber`: the harness part number, printed in the PDF title block. Added after schema 2
   without a version bump: it is optional (absent = `""`), and older builds keep it on save
   because unknown `harness.json` keys are preserved.
+- `settings.wasteFactorWirePercent`, `settings.wasteFactorSleevingPercent`: extra to order, on top of the cut
+  lengths. New harnesses start at 0 (5 before 0.1.4); absent = 5, as it always was.
 - `description`: free text. Printed on one line in the PDF title block and in full as Notes on
   the layout sheet (display only; no schema change).
 - `units`: `in` | `mm` | `cm` (display unit only; default `in` when absent).

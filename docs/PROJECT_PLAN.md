@@ -94,7 +94,7 @@ or indexes, so files survive reordering.
 ### 5.1 Harness (root)
 - `name`, `description`, `revision`, `author`, `units` (`in` | `mm` | `cm`; display only)
 - `settings`: `packingFactor` (default 0.70), `serviceLoopPercent` (default 0),
-  `stripAllowance` per end type, `wasteFactorWire` (default 5%), `wasteFactorSleeving` (default 5%),
+  `stripAllowance` per end type, `wasteFactorWire` (default 0%, was 5% before 0.1.4), `wasteFactorSleeving` (the same),
   `lengthRoundingIncrement` (default 1/16 in for inch drawings, else 1 mm), `sleevingDiameterMargin` (default 10%)
 
 ### 5.2 Connector

@@ -57,6 +57,12 @@
   your changes and new parts can be used in the harness right away. *Revert* goes back to the library as
   last saved. Closing with changes that are not saved asks first.
 
+### Changed
+- **New harnesses start with no waste allowance**: the wire and sleeving waste factors are 0 % instead of 5 %, so the
+  BOM and the cost show what the harness uses. **Order a little extra, or set your own percentage**: with nothing
+  selected, Properties > *BOM and bundles*. Harnesses made before keep theirs. At 0 % the BOM tab leaves out the
+  *With waste* column. Cut lengths are not affected.
+
 ### Fixes from testing
 - **Cables of other sheets** ([#43](https://github.com/twisted-builds-llc/Twisted_Builds_Harness_Designer/issues/43)): a twisted or shielded cable left an invisible box on
   every other schematic sheet. It could be selected and deleted there unseen, and made *Zoom to Fit* and

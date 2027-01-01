@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "SampleHarness.h"
+#include "io/HarnessJson.h"
 #include "bom/Bom.h"
 #include "bom/BomCsv.h"
 #include "calc/WireLength.h"
 
+#include <QJsonObject>
+#include <QJsonDocument>
 #include <QTest>
 
 using namespace tbh;
@@ -104,6 +107,33 @@ private slots:
         h.connectors[1].factory = true;
         bom = buildBom(h, library);
         QCOMPARE(findPart(bom, PartCategory::Boot, u"B1"_s)->quantity, 1);
+    }
+
+    // New harnesses add no waste; a file that does not say keeps the 5 % it was made with.
+    void wasteDefaults()
+    {
+        QCOMPARE(Settings{}.wasteFactorWirePercent, 0.0);
+        QCOMPARE(Settings{}.wasteFactorSleevingPercent, 0.0);
+        Harness h = bomSample();
+        h.settings.wasteFactorWirePercent = 0;
+        h.settings.wasteFactorSleevingPercent = 0;
+        QCOMPARE(buildBom(h, bomLibrary()).wires[0].lengthWithWasteMm, 1270.0); // 810 + 460, nothing added
+        QString error;
+        io::ZipEntries entries = io::serializeHarness(h);
+        auto read = io::deserializeHarness(entries, &error);
+        QVERIFY2(read, qPrintable(error));
+        QCOMPARE(read->settings.wasteFactorWirePercent, 0.0);
+        QCOMPARE(read->settings.wasteFactorSleevingPercent, 0.0);
+        QJsonObject root = QJsonDocument::fromJson(entries[u"harness.json"_s]).object();
+        QJsonObject settings = root[u"settings"_s].toObject();
+        settings.remove(u"wasteFactorWirePercent"_s);
+        settings.remove(u"wasteFactorSleevingPercent"_s);
+        root[u"settings"_s] = settings;
+        entries[u"harness.json"_s] = QJsonDocument(root).toJson();
+        read = io::deserializeHarness(entries, &error);
+        QVERIFY2(read, qPrintable(error));
+        QCOMPARE(read->settings.wasteFactorWirePercent, 5.0);
+        QCOMPARE(read->settings.wasteFactorSleevingPercent, 5.0);
     }
 
     void wasteFactorFromSettings()

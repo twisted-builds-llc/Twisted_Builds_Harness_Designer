@@ -3,6 +3,7 @@
 #include "Document.h"
 #include "Preferences.h"
 #include "bom/BomView.h"
+#include "commands/HarnessCommands.h"
 #include "print/PdfExport.h"
 #include "ui/LibraryPanel.h"
 #include "ui/PreferencesDialog.h"
@@ -188,6 +189,60 @@ private slots:
         QVERIFY(!columns->isCustomized());
         QVERIFY(!QSettings().contains(u"tables/t/order"_s));
         QVERIFY(!QSettings().contains(u"tables/t/hidden"_s));
+    }
+
+    // A column out of use is hidden without touching what the user chose.
+    void unusedColumn()
+    {
+        auto table = makeTable();
+        TableColumns *columns = TableColumns::install(table.get(), u"t"_s, kKeys);
+        columns->setColumnUnused(1, true); // B
+        QCOMPARE(columns->visibleKeys(), (QStringList{u"a"_s, u"c"_s, u"d"_s}));
+        QVERIFY(!columns->isCustomized());
+        std::unique_ptr<QMenu> menu(columns->createMenu(0, table.get()));
+        QCOMPARE(toggleTexts(menu.get()), (QStringList{u"A"_s, u"C"_s, u"D"_s}));
+        columns->setColumnShown(2, false); // the user hides C: only C is saved
+        QCOMPARE(QSettings().value(u"tables/t/hidden"_s).toStringList(), QStringList{u"c"_s});
+        columns->setColumnUnused(1, false);
+        QCOMPARE(columns->visibleKeys(), (QStringList{u"a"_s, u"b"_s, u"d"_s}));
+        // Hidden by the user, it stays hidden when in use again.
+        columns->setColumnUnused(2, true);
+        columns->setColumnUnused(2, false);
+        QCOMPARE(columns->hiddenKeys(), QStringList{u"c"_s});
+        // Reset shows the user's hidden ones, not one out of use.
+        columns->setColumnUnused(1, true);
+        columns->reset();
+        QCOMPARE(columns->visibleKeys(), (QStringList{u"a"_s, u"c"_s, u"d"_s}));
+        // The last shown column stays.
+        columns->setColumnShown(0, false);
+        columns->setColumnShown(2, false);
+        columns->setColumnUnused(3, true);
+        QCOMPARE(columns->visibleKeys(), QStringList{u"d"_s});
+    }
+
+    // "With waste" shows only while there is waste to add.
+    void wasteColumnsFollowTheSettings()
+    {
+        Document document;
+        document.model()->setUserLibrary(bomLibrary());
+        Harness h = bomSample(); // 5 % for both
+        document.model()->reset(h);
+        BomView view(&document);
+        auto shown = [&](const QString &table) {
+            return TableColumns::find(view.findChild<QTableWidget *>(table))->visibleKeys().contains(u"withWaste"_s);
+        };
+        QVERIFY(shown(u"wireTable"_s) && shown(u"cableTable"_s) && shown(u"sleevingTable"_s));
+        Settings settings = h.settings;
+        settings.wasteFactorWirePercent = 0;
+        document.undoStack()->push(new SetHarnessSettingsCommand(document.model(), settings));
+        QTRY_VERIFY(!shown(u"wireTable"_s));
+        QVERIFY(!shown(u"cableTable"_s));
+        QVERIFY(shown(u"sleevingTable"_s));
+        document.undoStack()->undo();
+        QTRY_VERIFY(shown(u"wireTable"_s));
+        settings = Settings{}; // a new harness: no waste
+        document.undoStack()->push(new SetHarnessSettingsCommand(document.model(), settings));
+        QTRY_VERIFY(!shown(u"sleevingTable"_s));
     }
 
     // Saved by an older version (no B or D yet) or naming a column since removed.

@@ -108,6 +108,8 @@ inline const Wire &wireById(const Harness &h, const QString &id)
 inline Harness bomSample()
 {
     Harness h = sample();
+    h.settings.wasteFactorWirePercent = 5;
+    h.settings.wasteFactorSleevingPercent = 5;
     for (Wire &w : h.wires) {
         const bool red = w.id == u"w1"_s || w.id == u"w2"_s;
         w.baseColor = red ? (w.id == u"w2"_s ? u"red"_s : u"RED"_s) : u"BLK"_s; // grouping ignores case

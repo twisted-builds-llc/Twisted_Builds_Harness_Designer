@@ -2,6 +2,7 @@
 #pragma once
 
 #include <QObject>
+#include <QSet>
 #include <QStringList>
 
 class QMenu;
@@ -35,6 +36,7 @@ public:
 
     // Keys in the order shown, hidden columns left out.
     QStringList visibleKeys() const;
+    // Hidden by the user (not those out of use, see setColumnUnused()).
     QStringList hiddenKeys() const;
     // The user moved columns from the default order.
     bool isOrderCustomized() const;
@@ -45,6 +47,9 @@ public:
     void moveColumn(int logical, int steps);
     // Shows or hides column `logical`; the last shown column cannot be hidden.
     void setColumnShown(int logical, bool shown);
+    // Takes column `logical` out of the table and its menu while it has nothing to say, without
+    // touching what the user chose to hide or show. The last shown column stays.
+    void setColumnUnused(int logical, bool unused);
     // Default order, all shown, widths fitted again; forgets the saved layout.
     void reset();
     // Applies remembered widths (scaled to the table's font) when the preference is on. Call
@@ -80,6 +85,8 @@ private:
     QString m_name;
     QStringList m_keys;
     QStringList m_menuNames;
+    QSet<int> m_hidden; // by the user
+    QSet<int> m_unused;
     bool m_restoring = false;
     bool m_userResizing = false;
 };

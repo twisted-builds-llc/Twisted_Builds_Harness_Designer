@@ -289,13 +289,13 @@ one is used in its place; delete it to get the built-in one back.
 
 The **BOM** tab is generated live from the design:
 
-- **Wire**: grouped by color, stripe, gauge and wire type, with total length and the waste
-  factor from the harness settings. **Cut List**: one row per wire in cutting order with its
+- **Wire**: grouped by color, stripe, gauge and wire type, with total length, and with waste if
+  the harness settings ask for some. **Cut List**: one row per wire in cutting order with its
   circuit ID, color, cable and cut length (double-click to find the wire); tick **Cut** as you
   cut each wire. *Print...* / *Export PDF...* print the cut list alone.
 - **Cables**: bought cables by part number and length, and shield braid for built shielded
   cables.
-- **Sleeving**: total length and pieces per type and size, with waste (label cover sleeves
+- **Sleeving**: total length and pieces per type and size (label cover sleeves
   included; segments with the same sleeving joined at a splice or bend are one piece).
 - **Parts**: connectors, backshells, terminals (one per wired pin, plus eyelets and ring
   terminals), seals, cavity plugs (the pin table's Plug P/N column), splices, labels and
