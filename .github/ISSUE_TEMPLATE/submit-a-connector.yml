@@ -1,0 +1,86 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# GitHub only shows this form once it is on the default branch (main).
+name: Submit a connector
+description: Send in an ECU, sensor or other device you drew, to ship with the program
+title: "Connector: "
+labels: ["connector"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for helping the Connector Library grow! To make the file (version 0.1.4 or later):
+
+        1. Draw the device's plugs on the schematic, with their pin names and circuits.
+        2. Select them and use **Edit > Add Selection to Connector Library...**
+        3. Open **Place > Connector Library...**, pick your device and use **Save to File...**
+
+        Everything here is public, and so is the file. Leave out customer names and anything private.
+  - type: input
+    id: maker
+    attributes:
+      label: Maker
+      placeholder: Holley
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device
+      description: The exact model, with its year or hardware revision if the pinout depends on it.
+      placeholder: Terminator X Max
+    validations:
+      required: true
+  - type: dropdown
+    id: change
+    attributes:
+      label: What is this?
+      options:
+        - A device the program does not have
+        - Plugs missing from a device it has
+        - A correction to a device it has
+    validations:
+      required: true
+  - type: upload
+    id: file
+    attributes:
+      label: Device file
+      description: The .json file from Save to File. Put several in a .zip.
+    validations:
+      required: true
+      accept: ".json,.zip"
+  - type: input
+    id: source
+    attributes:
+      label: Where the pinout comes from
+      description: A link to the maker's own document if there is one. If you read it off the device or a factory harness, say so.
+      placeholder: https://...
+    validations:
+      required: true
+  - type: dropdown
+    id: checked
+    attributes:
+      label: How was it checked?
+      options:
+        - Compared pin by pin with the maker's document
+        - Wired and working on a real device
+        - Both
+        - Not checked yet
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything else
+      description: What to know before wiring, pins you are not sure of, or what a correction changes.
+  - type: input
+    id: credit
+    attributes:
+      label: Name for the contributors list
+      description: How you want to be credited. Leave it empty to be listed by your GitHub username, or write "none".
+  - type: checkboxes
+    id: license
+    attributes:
+      label: License
+      options:
+        - label: I have the right to share this, and agree to it being released with the program under the GNU General Public License v3.0 or later.
+          required: true

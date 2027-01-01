@@ -17,6 +17,8 @@
   Connector Library...* (or right-click). They join the same list, ready for the next harness. *Save to File...* and
   *Import...* in the dialog pass devices on as files, and a shared library folder shares them with a team.
   One of yours with the same maker and name as a built-in device takes its place, e.g. to correct a pinout.
+- **Submit a connector**: send in a device you drew, to ship with a later version, with the
+  [Submit a connector](https://github.com/twisted-builds-llc/Twisted_Builds_Harness_Designer/issues/new?template=submit-a-connector.yml) form on GitHub. The program itself sends nothing.
 - **Locked pinouts** ([#31](https://github.com/twisted-builds-llc/Twisted_Builds_Harness_Designer/issues/31)): these connectors come locked, so their pin names, circuits and pin
   count are not changed by mistake. *Unlock pinout* in Properties, or in the right-click menu, lets you
   rename an auxiliary output for what it drives. Any connector can be locked. Wires, terminals,

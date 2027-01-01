@@ -283,6 +283,8 @@ library, or beside the shared library your edits go to. **Save to File...** and 
 dialog pass devices on to someone else. A device of yours with the same maker and name as a built-in
 one is used in its place; delete it to get the built-in one back.
 
+**Want yours to ship with the program?** Attach its file to the [Submit a connector](https://github.com/twisted-builds-llc/Twisted_Builds_Harness_Designer/issues/new?template=submit-a-connector.yml) form on GitHub.
+
 ## Bill of materials
 
 The **BOM** tab is generated live from the design:

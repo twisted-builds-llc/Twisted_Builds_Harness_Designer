@@ -77,7 +77,8 @@ run the `screenshots`/`screenshot` test functions in `tests/app`.
   Dale's connectors to ship: Dale saves device files (*Save to File...*) in `custom_connectors_to_include/` (git-ignored, a
   holding spot). To ship one, copy it to `resources/device-library/<id>.json` (the same id replaces the built-in one; it needs a
   `source` title and https link), run `tst_devicesui`, and update the device and plug counts here and in `CHANGELOG.md` and the
-  library README if it says otherwise. Holley Terminator X and X Max are two devices (split 2027-01-01), J1A and J1B only so far:
+  library README if it says otherwise. Others submit theirs with the GitHub form `.github/ISSUE_TEMPLATE/submit-a-connector.yml`
+  (label `connector`; live only once it is on `main`); those go into the next version (v0.1.5). Holley Terminator X and X Max are two devices (split 2027-01-01), J1A and J1B only so far:
   Dale is adding the power plugs of both and the X Max's throttle and transmission plugs.
   Not verified: pointing squares on a real printer (balloons printed fine for Dale), CI, Windows/macOS packages with Qt SVG.
 - **v0.1.3 merged to `main` and tagged** (built on branch `v.0.1.3_work`; release notes in `CHANGELOG.md`). Released early by

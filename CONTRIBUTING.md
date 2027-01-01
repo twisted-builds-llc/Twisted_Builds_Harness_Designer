@@ -40,6 +40,15 @@ first, including closed ones. For a bug, please include:
 Issues are public. Remove customer names, part numbers and anything else private from files and
 screenshots first.
 
+## Submitting a connector
+
+No programming needed. Draw the device's plugs in the program (0.1.4 or later), select them and use
+**Edit > Add Selection to Connector Library...**. Then open **Place > Connector Library...**, pick the
+device, use **Save to File...**, and attach that file to the [Submit a connector](https://github.com/twisted-builds-llc/Twisted_Builds_Harness_Designer/issues/new?template=submit-a-connector.yml) form.
+
+Say where the pinout comes from, with a link to the maker's document if there is one. Submissions are
+checked before they ship, and go into the next version where possible.
+
 ## Picking something to work on
 
 What is planned for the next version is in [docs/V0.1.4_PLAN.md](docs/V0.1.4_PLAN.md). If you want
