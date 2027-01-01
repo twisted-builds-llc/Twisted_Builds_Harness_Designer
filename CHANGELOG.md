@@ -69,6 +69,8 @@
 - **Length override for a whole cable** ([#34](https://github.com/twisted-builds-llc/Twisted_Builds_Harness_Designer/issues/34)): the Properties of a twisted pair or other
   cable take one, for all its wires and its shield at once. A bought cable is then ordered at exactly that length,
   without the automatic waste allowance.
+- **Cable names stay unique** ([#46](https://github.com/twisted-builds-llc/Twisted_Builds_Harness_Designer/issues/46)): a cable pasted or inserted with an assembly gets
+  the next free name (`TP-1` becomes `TP-2`).
 - **Pre-made leads no longer come up short by their end allowances** ([#34](https://github.com/twisted-builds-llc/Twisted_Builds_Harness_Designer/issues/34)): an end that comes with its
   contact crimped on needs no more wire for stripping, so a 36 in lead reaches along 36 in.
 - **Notes stay in their cell** ([#12](https://github.com/twisted-builds-llc/Twisted_Builds_Harness_Designer/issues/12)): in the printed cut list and pinouts a note wraps,

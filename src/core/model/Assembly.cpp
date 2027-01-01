@@ -65,13 +65,15 @@ QString nextFreeLabel(const QString &label, QSet<QString> &used)
 
 void labelCopies(Harness &fragment, const Harness &target)
 {
-    QSet<QString> connectors, splices, freeEnds;
+    QSet<QString> connectors, splices, freeEnds, cables;
     for (const Connector &c : target.connectors)
         connectors.insert(c.label);
     for (const Splice &s : target.splices)
         splices.insert(s.label);
     for (const FreeEnd &f : target.freeEnds)
         freeEnds.insert(f.label);
+    for (const Cable &c : target.cables)
+        cables.insert(c.label);
     for (Connector &c : fragment.connectors)
         c.label = nextFreeLabel(c.label, connectors);
     for (Splice &s : fragment.splices)
@@ -80,6 +82,8 @@ void labelCopies(Harness &fragment, const Harness &target)
         if (f.symbol == SchematicSymbol::None && !f.label.isEmpty() && f.label.back().isDigit())
             f.label = nextFreeLabel(f.label, freeEnds);
     }
+    for (Cable &c : fragment.cables)
+        c.label = nextFreeLabel(c.label, cables);
 }
 
 void prepareAssembly(Harness &assembly, const Harness &target)

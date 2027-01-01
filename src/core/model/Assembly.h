@@ -35,7 +35,8 @@ void prepareAssembly(Harness &assembly, const Harness &target);
 // `label` if it is not in `used`, else the next free one: a number at its end counts on ("J1"
 // becomes "J2"), other names get one ("ECU" becomes "ECU-2"). The result is added to `used`.
 QString nextFreeLabel(const QString &label, QSet<QString> &used);
-// Gives pasted copies labels not used in `target`, so two connectors are never both "J1".
+// Gives pasted copies labels not used in `target`, so two connectors are never both "J1",
+// nor two cables both "TP-1".
 // Free ends only when numbered ("TP1") and drawn without a symbol: several "GND" are normal.
 void labelCopies(Harness &fragment, const Harness &target);
 

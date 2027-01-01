@@ -430,6 +430,21 @@ private slots:
         QVERIFY(!premadeProblem(Harness{}, u"X"_s).isEmpty());
     }
 
+    // #46: pasted cables get the next free label, like connectors; one without a label stays so.
+    void labelCopiesNumbersCables()
+    {
+        Harness target, fragment;
+        target.cables = {cable(u"a"_s, u"TP-1"_s, {}), cable(u"b"_s, u"TP-2"_s, {})};
+        fragment.cables = {cable(u"c"_s, u"TP-1"_s, {}), cable(u"d"_s, u"CAN"_s, {}), cable(u"e"_s, u"TP-2"_s, {}),
+                           cable(u"f"_s, QString(), {})};
+        labelCopies(fragment, target);
+        // TP-1 and TP-2 are taken: TP-3, then TP-4. CAN is free.
+        QCOMPARE(fragment.cables[0].label, u"TP-3"_s);
+        QCOMPARE(fragment.cables[1].label, u"CAN"_s);
+        QCOMPARE(fragment.cables[2].label, u"TP-4"_s);
+        QCOMPARE(fragment.cables[3].label, QString());
+    }
+
     // #13: insertion gives every item a fresh id (wires follow). Connector and splice duplicates
     // get "-n" suffixes; numbered cable labels increment. Free end labels stay. Contents count
     // connectors, pins, splices, wires.
