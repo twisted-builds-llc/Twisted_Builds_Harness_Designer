@@ -430,9 +430,9 @@ private slots:
         QVERIFY(!premadeProblem(Harness{}, u"X"_s).isEmpty());
     }
 
-    // #13: an assembly is readied for inserting: fresh ids everywhere (wires follow), and a
-    // connector or splice label already in the target (or earlier in the assembly) gets the
-    // next free "-n"; free end labels stay. Contents count connectors, pins, splices, wires.
+    // #13: insertion gives every item a fresh id (wires follow). Connector and splice duplicates
+    // get "-n" suffixes; numbered cable labels increment. Free end labels stay. Contents count
+    // connectors, pins, splices, wires.
     void prepareAssemblyCopiesWithFreeLabels()
     {
         Harness assembly = extractFragment(sample(), {u"j1"_s, u"j2"_s}, {u"s1"_s});
@@ -440,9 +440,13 @@ private slots:
         QCOMPARE(assemblyContents(assembly), (AssemblyContents{2, 3, 1, 3}));
         assembly.connectors.push_back(assembly.connectors[1]); // a second "J2" in the assembly
         assembly.connectors.back().id = u"j2b"_s;
+        assembly.cables = {cable(u"ac1"_s, u"TP-1"_s, {u"w1"_s, u"w2"_s}),
+                           cable(u"ac2"_s, u"TP-1"_s, {u"w2"_s, u"w3"_s})};
         Harness target;
         target.connectors = {connector(u"x"_s, u"J1"_s, 1), connector(u"y"_s, u"J1-2"_s, 1)};
         target.splices = {Splice{u"t"_s, u"S1"_s, {}, {}}};
+        target.cables = {cable(u"tc1"_s, u"TP-1"_s, {u"w1"_s, u"w2"_s}),
+                         cable(u"tc2"_s, u"TP-2"_s, {u"w1"_s, u"w2"_s})};
         target.freeEnds = {FreeEnd{u"g"_s, FreeEndKind::FlyingLead, u"L"_s, {}, {}}};
         prepareAssembly(assembly, target);
         QStringList labels;
@@ -451,6 +455,9 @@ private slots:
         // J1 and J1-2 are taken: J1-3. J2 is free; the second J2 becomes J2-2.
         QCOMPARE(labels, (QStringList{u"J1-3"_s, u"J2"_s, u"J2-2"_s}));
         QCOMPARE(assembly.splices[0].label, u"S1-2"_s);
+        // Target TP-1 and TP-2 are taken; the two imported TP-1 cables increment to TP-3 and TP-4.
+        QCOMPARE(assembly.cables[0].label, u"TP-3"_s);
+        QCOMPARE(assembly.cables[1].label, u"TP-4"_s);
         QCOMPARE(assembly.freeEnds[0].label, u"L"_s);
         const QSet<QString> oldIds{u"j1"_s, u"j2"_s, u"j2b"_s, u"s1"_s, u"f1"_s, u"w1"_s, u"w2"_s, u"w3"_s};
         for (const Connector &c : assembly.connectors)

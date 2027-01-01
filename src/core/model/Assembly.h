@@ -24,10 +24,10 @@ struct AssemblyContents
 AssemblyContents assemblyContents(const Harness &assembly);
 
 // Readies an assembly for inserting into `target` (decision 6: a copy, never a link):
-// every item gets a fresh id (so inserting into the drawing it was saved from copies too),
-// and a connector or splice label already used in `target`, or earlier in the assembly,
-// gets the next free number: "ECU" becomes "ECU-2", then "ECU-3" (D13-2). Free end labels
-// (power and ground symbols such as "GND") are kept: several are normal.
+// every item gets a fresh id (so inserting into the drawing it was saved from copies too).
+// Connector and splice collisions get "-n" suffixes ("ECU" becomes "ECU-2"); cable labels
+// increment trailing digits ("TP-1" becomes "TP-2"), or get "-n" suffixes if unnumbered.
+// Free end labels (power and ground symbols such as "GND") are kept: several are normal.
 // #16: a pre-made part (info.premade set) is also tagged: every connector and wire gets
 // PremadeTag{info.partNumber, a new instance id}, so each insert is one more part bought.
 void prepareAssembly(Harness &assembly, const Harness &target);

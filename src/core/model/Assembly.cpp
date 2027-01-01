@@ -105,6 +105,11 @@ void prepareAssembly(Harness &assembly, const Harness &target)
         spliceLabels.insert(s.label);
     for (Splice &s : assembly.splices)
         s.label = freeLabel(s.label, spliceLabels);
+    QSet<QString> cableLabels;
+    for (const Cable &c : target.cables)
+        cableLabels.insert(c.label);
+    for (Cable &c : assembly.cables)
+        c.label = nextFreeLabel(c.label, cableLabels);
 }
 
 PremadeKind guessPremadeKind(const Harness &assembly)
