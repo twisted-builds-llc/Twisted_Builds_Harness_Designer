@@ -363,17 +363,26 @@ Bom buildBom(const Harness &harness, const Library &library)
             line.references.append(c.label);
         // One conductor in a bought cable is cut to that conductor's length, ends and all.
         const Wire *only = c.singleConductor() && c.source == CableSource::Bought ? wireById.value(c.wireIds.front()) : nullptr;
+        std::optional<double> lengthMm;
+        bool manuallyTyped = false;
         if (only) {
-            if (const calc::WireLength length = calc::wireLength(harness, graph, *only); length.isKnown())
-                line.lengthMm += length.cutMm;
-            else
-                ++line.piecesWithoutLength;
-        } else if (const auto typed = calc::cableTypedLengthMm(harness, c))
-            line.lengthMm += *typed; // exactly as typed, like a wire's
-        else if (const auto run = calc::cableRunLengthMm(graph, harness, c))
-            line.lengthMm += calc::roundUpToIncrement(*run, settings.lengthRoundingIncrementMm);
-        else
+            if (const calc::WireLength length = calc::wireLength(harness, graph, *only); length.isKnown()) {
+                lengthMm = length.cutMm;
+                manuallyTyped = only->lengthOverrideMm.has_value() && !only->premade.isSet();
+            }
+        } else if (const auto typed = calc::cableTypedLengthMm(harness, c)) {
+            lengthMm = *typed;
+            manuallyTyped = true;
+        } else if (const auto run = calc::cableRunLengthMm(graph, harness, c)) {
+            lengthMm = calc::roundUpToIncrement(*run, settings.lengthRoundingIncrementMm);
+        }
+        if (lengthMm) {
+            line.lengthMm += *lengthMm;
+            const double wasteFactor = manuallyTyped ? 1.0 : 1.0 + settings.wasteFactorWirePercent / 100.0;
+            line.lengthWithWasteMm += *lengthMm * wasteFactor;
+        } else {
             ++line.piecesWithoutLength;
+        }
     }
     std::stable_sort(bom.cables.begin(), bom.cables.end(), [](const CableLine &a, const CableLine &b) {
         if (a.kind != b.kind)
@@ -382,8 +391,6 @@ Bom buildBom(const Harness &harness, const Library &library)
             return b.partNumber.isEmpty();
         return a.partNumber < b.partNumber;
     });
-    for (CableLine &line : bom.cables)
-        line.lengthWithWasteMm = line.lengthMm * (1.0 + settings.wasteFactorWirePercent / 100.0);
     for (PendingPlace &p : cablePlaces) {
         for (size_t i = 0; i < bom.cables.size(); ++i)
             if (int(bom.cables[i].kind) == p.category && bom.cables[i].partNumber == p.partNumber)

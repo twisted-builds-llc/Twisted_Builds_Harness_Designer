@@ -811,8 +811,10 @@ private slots:
         Harness typed = h;
         typed.wires[0].lengthOverrideMm = 901.0;
         QCOMPARE(buildBom(typed, bomLibrary()).cables[0].lengthMm, 300.0);
+        QCOMPARE(buildBom(typed, bomLibrary()).cables[0].lengthWithWasteMm, 315.0); // incomplete override: run + 5 %
         typed.wires[1].lengthOverrideMm = 900.0;
         QCOMPARE(buildBom(typed, bomLibrary()).cables[0].lengthMm, 901.0);
+        QCOMPARE(buildBom(typed, bomLibrary()).cables[0].lengthWithWasteMm, 901.0); // all conductors typed: exact
         typed.wires[1].premade = PremadeTag{u"PT-1"_s, u"i1"_s};
         QCOMPARE(buildBom(typed, bomLibrary()).cables[0].lengthMm, 300.0);
 
@@ -820,6 +822,25 @@ private slots:
         for (Wire &w : h.wires)
             w.factory = w.id == u"w1"_s || w.id == u"w2"_s;
         QVERIFY(buildBom(h, bomLibrary()).cables.empty());
+    }
+
+    // A bought coax's manual 36 in length: 36 * 25.4 = 914.4 mm, without 5 % waste.
+    void boughtCoaxManualLengthHasNoWaste()
+    {
+        Harness h = bomSample();
+        Cable coax = cable(u"cx"_s, u"CX1"_s, {u"w1"_s});
+        coax.source = CableSource::Bought;
+        coax.coax = true;
+        coax.twisted = false;
+        coax.partNumber = u"RG174"_s;
+        coax.shieldWireId = u"w2"_s;
+        h.wires[0].lengthOverrideMm = 36.0 * 25.4;
+        h.cables = {coax};
+
+        const Bom bom = buildBom(h, bomLibrary());
+        QCOMPARE(bom.cables.size(), size_t(1));
+        QCOMPARE(bom.cables[0].lengthMm, 914.4);
+        QCOMPARE(bom.cables[0].lengthWithWasteMm, 914.4); // exact typed length, not 914.4 * 1.05
     }
 
     // A built twisted pair with a shield: conductors are wire (with the twist take-up), the

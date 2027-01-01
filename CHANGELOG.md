@@ -67,7 +67,8 @@
   (hold the mouse over it to see that). Leads of a pre-made part take one too, for that copy alone. Typed
   on the only wire of a layout segment without a length, it fills that in as well.
 - **Length override for a whole cable** ([#34](https://github.com/twisted-builds-llc/Twisted_Builds_Harness_Designer/issues/34)): the Properties of a twisted pair or other
-  cable take one, for all its wires and its shield at once. A bought cable is then ordered at that length.
+  cable take one, for all its wires and its shield at once. A bought cable is then ordered at exactly that length,
+  without the automatic waste allowance.
 - **Pre-made leads no longer come up short by their end allowances** ([#34](https://github.com/twisted-builds-llc/Twisted_Builds_Harness_Designer/issues/34)): an end that comes with its
   contact crimped on needs no more wire for stripping, so a 36 in lead reaches along 36 in.
 - **Notes stay in their cell** ([#12](https://github.com/twisted-builds-llc/Twisted_Builds_Harness_Designer/issues/12)): in the printed cut list and pinouts a note wraps,
