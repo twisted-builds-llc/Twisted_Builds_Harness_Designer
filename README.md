@@ -371,6 +371,7 @@ below. Thank you! <!-- The same list is in CONTRIBUTORS.md: change both. -->
 | [th3cavalry](https://github.com/th3cavalry) | The first 50 devices in the Connector Library, from [Loomwerks](https://github.com/th3cavalry/loomwerks) |
 | Kęstutis Česnavičius | Pinouts for 154 more devices in the Connector Library: Ecumaster, Haltech, Link and AiM, and the factory ECUs and sensors |
 | [intuitivetuningllc-cmd](https://github.com/intuitivetuningllc-cmd) | Wire routing, connector, boot and protection layer features, and parts data, from their version of the program |
+| [blessedbiped](https://github.com/blessedbiped) | Code fixes for bought cable lengths and cable labels in inserted assemblies, the ProWire ident marker part numbers, and hands-on testing and ideas behind much of v0.1.2 to v0.1.4 |
 
 ### Bug reports and ideas
 
